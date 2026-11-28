@@ -5,11 +5,11 @@ import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 
 export const STAFF_ROLES = ["superadmin", "admin", "support"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
-export type AdminPermission = "dashboard.read" | "users.read" | "users.manage" | "cases.manage" | "plans.manage" | "support.read" | "support.manage" | "settings.manage" | "audit.read" | "roles.manage";
+export type AdminPermission = "dashboard.read" | "users.read" | "users.manage" | "cases.manage" | "plans.manage" | "support.read" | "support.manage" | "settings.manage" | "audit.read" | "roles.manage" | "ai.usage.read" | "ai.usage.export" | "ai.settings.manage" | "ai.pricing.manage" | "ai.reconciliation.manage" | "finance.read" | "finance.manage";
 
 const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
-  superadmin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read", "roles.manage"],
-  admin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read"],
+  superadmin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read", "roles.manage", "ai.usage.read", "ai.usage.export", "ai.settings.manage", "ai.pricing.manage", "ai.reconciliation.manage", "finance.read", "finance.manage"],
+  admin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read", "ai.usage.read", "ai.usage.export", "finance.read"],
   support: ["dashboard.read", "users.read", "support.read", "support.manage"],
 };
 
@@ -27,15 +27,17 @@ export async function getCurrentStaff() {
   return { user, role, permissions: ROLE_PERMISSIONS[role], profile: profile.data() ?? {} };
 }
 
+export class AdminAccessError extends Error {}
+
 export async function requireStaff() {
   const staff = await getCurrentStaff();
-  if (!staff) throw new Error("Acesso administrativo não autorizado.");
+  if (!staff) throw new AdminAccessError("Acesso administrativo não autorizado.");
   return staff;
 }
 
 export async function requirePermission(permission: AdminPermission) {
   const staff = await requireStaff();
-  if (!staff.permissions.includes(permission)) throw new Error("Você não possui permissão para realizar esta ação.");
+  if (!staff.permissions.includes(permission)) throw new AdminAccessError("Você não possui permissão para realizar esta ação.");
   return staff;
 }
 

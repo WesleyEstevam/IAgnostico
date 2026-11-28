@@ -9,6 +9,9 @@ const formatter = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "medium",
 });
 const actionLabels: Record<string, string> = {
+  "ai.usage.export": "Consumo de IA exportado",
+  "ai.alerts.settings": "Alertas de IA configurados",
+  "ai.alerts.acknowledge": "Alerta de IA reconhecido",
   "user.profile_updated": "Perfil atualizado",
   "user.plan_changed": "Plano do usuário alterado",
   "user.disabled": "Usuário desativado",
@@ -31,6 +34,9 @@ const actionLabels: Record<string, string> = {
   "application_settings.updated": "Configurações gerais atualizadas",
 };
 const targetLabels: Record<string, string> = {
+  aiExport: "Exportação de IA",
+  aiAlert: "Alerta de IA",
+  aiAlertSettings: "Configuração de alertas",
   user: "Usuário",
   clinicalCase: "Caso clínico",
   clinical_case: "Caso clínico",
@@ -116,6 +122,8 @@ export default async function AuditPage({
           <option value="application_settings">Configurações</option>
           <option value="payment_settings">Pagamentos</option>
           <option value="coupon">Cupons</option>
+          <option value="ai">Inteligência artificial</option>
+          <option value="finance">Financeiro</option>
           <option value="staff">Administradores</option>
         </select>
         <select

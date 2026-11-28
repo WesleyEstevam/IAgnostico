@@ -1,18 +1,19 @@
 import "server-only";
 
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { getPreviousDateKey, getShiftDateKey } from "@/core/shifts/shift-service";
-import { evaluateDiagnosis, resolveClinicalCaseId } from "./clinical-case-service";
+import { resolveClinicalCaseId } from "./clinical-case-service";
 import type { ClinicalCaseDocument } from "./clinical-case-types";
 import { getProfileAvatarSrc } from "@/shared/constants/profile";
 
-export class GameSessionNotFoundError extends Error {}
-export class GameSessionForbiddenError extends Error {}
-
-type FinishReason = "tempo" | "diagnostico";
+import { prepareDiagnosis, GameSessionNotFoundError, GameSessionForbiddenError, type FinishReason } from "./diagnosis-service";
+import type { DiagnosisOutcome } from "./diagnosis-classifier";
+import { AIRequestPendingError } from "@/core/ai/instrumentation";
+export { GameSessionNotFoundError, GameSessionForbiddenError } from "./diagnosis-service";
 
 export async function finishGameSession(uid: string, gameId: string, hypothesis: string, requestedReason: FinishReason) {
+  await prepareDiagnosis(uid, gameId, hypothesis, requestedReason);
   const firestore = getFirebaseAdminFirestore();
   const gameRef = firestore.collection("gameSessions").doc(gameId);
   const userRef = firestore.collection("users").doc(uid);
@@ -34,15 +35,13 @@ export async function finishGameSession(uid: string, gameId: string, hypothesis:
     if (!caseSnapshot.exists) throw new GameSessionNotFoundError();
     const clinicalCase = caseSnapshot.data() as ClinicalCaseDocument;
 
-    const durationSeconds = typeof game.durationSeconds === "number" ? game.durationSeconds : 8 * 60;
-    const startedAt = game.startedAt instanceof Timestamp ? game.startedAt.toMillis() : Date.now();
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-    const remainingSeconds = Math.max(0, durationSeconds - elapsedSeconds);
-    const reason: FinishReason = remainingSeconds === 0 ? "tempo" : requestedReason;
-    const normalizedHypothesis = hypothesis.trim();
-    const evaluation = reason === "diagnostico"
-      ? evaluateDiagnosis(normalizedHypothesis, clinicalCase.diagnosisAliases, clinicalCase.partialDiagnosisAliases ?? [])
-      : "incorrect";
+    const submission = game.diagnosisSubmission;
+    const assessment = game.diagnosisAssessment;
+    if (!submission || !assessment) throw new AIRequestPendingError();
+    const remainingSeconds: number = submission.remainingSeconds;
+    const reason: FinishReason = submission.reason;
+    const normalizedHypothesis: string = submission.hypothesis;
+    const evaluation: DiagnosisOutcome = assessment.evaluation;
     const correct = evaluation === "correct";
     const xpEarned = evaluation === "correct"
       ? clinicalCase.maxXp
@@ -51,7 +50,9 @@ export async function finishGameSession(uid: string, gameId: string, hypothesis:
         : reason === "diagnostico" && normalizedHypothesis
           ? Math.round(clinicalCase.maxXp * 0.2)
           : 0;
-    const feedbackPrefix = evaluation === "correct"
+    const feedbackPrefix = evaluation === "unavailable"
+      ? `A avaliação automática não pôde ser concluída. Sua resposta não foi marcada como incorreta. O diagnóstico esperado era ${clinicalCase.diagnosis}. `
+      : evaluation === "correct"
       ? "Excelente! "
       : evaluation === "partial"
         ? `Você reconheceu o contexto clínico, mas o diagnóstico esperado era ${clinicalCase.diagnosis}. `
@@ -71,8 +72,11 @@ export async function finishGameSession(uid: string, gameId: string, hypothesis:
     const casesPlayed = (typeof currentStats.casesPlayed === "number" ? currentStats.casesPlayed : 0) + 1;
     const correctAnswers = (typeof currentStats.correctAnswers === "number" ? currentStats.correctAnswers : 0) + (correct ? 1 : 0);
     const partialAnswers = (typeof currentStats.partialAnswers === "number" ? currentStats.partialAnswers : 0) + (evaluation === "partial" ? 1 : 0);
+    const unavailableAnswers = (typeof currentStats.unavailableAnswers === "number" ? currentStats.unavailableAnswers : 0) + (evaluation === "unavailable" ? 1 : 0);
+    const evaluatedCases = casesPlayed - unavailableAnswers;
+    const averageAccuracy = evaluatedCases > 0 ? Math.round((correctAnswers / evaluatedCases) * 100) : 0;
     const xp = (typeof currentStats.xp === "number" ? currentStats.xp : 0) + xpEarned;
-    const result = { reason, evaluation, correct, xpEarned, remainingSeconds, feedback };
+    const result = { reason, evaluation, correct, xpEarned, remainingSeconds, feedback, evaluationSource: assessment.source };
 
     transaction.update(gameRef, {
       status: "completed",
@@ -90,7 +94,8 @@ export async function finishGameSession(uid: string, gameId: string, hypothesis:
         casesPlayed,
         correctAnswers,
         partialAnswers,
-        averageAccuracy: Math.round((correctAnswers / casesPlayed) * 100),
+        unavailableAnswers,
+        averageAccuracy,
       },
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -101,7 +106,7 @@ export async function finishGameSession(uid: string, gameId: string, hypothesis:
       level: Math.floor(xp / 500) + 1,
       streak,
       casesPlayed,
-      averageAccuracy: Math.round((correctAnswers / casesPlayed) * 100),
+      averageAccuracy,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
 

@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/internal/ai/recover",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/internal/ai/alerts",
+      "schedule": "15 6 * * *"
+    }
+  ]
+}

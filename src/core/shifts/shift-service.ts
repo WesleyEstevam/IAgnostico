@@ -5,9 +5,9 @@ import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { ClinicalCaseNotFoundError, selectPublishedCase } from "@/core/cases/clinical-case-service";
 import { PRO_CASE_SPECIALTIES, type CaseDifficulty, type CaseSpecialty } from "@/core/cases/clinical-case-types";
 import { getPlanShiftLimits } from "@/core/admin/plan-admin-service";
-import { hasActiveProAccess } from "@/core/payments/billing-service";
+import { hasActiveProAccess, getTelemetryBillingCycle } from "@/core/payments/billing-service";
 
-export const SHIFT_TIME_ZONE = "America/Bahia";
+export const SHIFT_TIME_ZONE = "America/Fortaleza";
 export const FREE_PLAN_MAX_SHIFTS = 3;
 export const PRO_PLAN_MAX_SHIFTS = 10;
 
@@ -78,6 +78,7 @@ export async function startShift(uid: string, specialty: string, difficulty: Cas
   if (!preflightUser.exists) throw new PlayerProfileNotFoundError();
   const hasProAccess = await hasActiveProAccess(uid, preflightUser.data());
   if (!hasProAccess && PRO_CASE_SPECIALTIES.includes(specialty as CaseSpecialty)) throw new ProPlanRequiredError();
+  const billingCycle = hasProAccess ? await getTelemetryBillingCycle(uid, preflightUser.data()) : null;
   const selectedCase = await selectPublishedCase(specialty as CaseSpecialty | "aleatorio", difficulty, hasProAccess);
   if (!selectedCase) throw new ClinicalCaseNotFoundError();
   const clinicalCase = selectedCase.data();
@@ -103,6 +104,10 @@ export async function startShift(uid: string, specialty: string, difficulty: Cas
     transaction.update(userRef, { shifts: updatedBalance, updatedAt: FieldValue.serverTimestamp() });
     transaction.create(gameRef, {
       uid,
+      environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
+      project: process.env.OPENAI_PROJECT_ID?.trim() || "default-project",
+      planAtTime: userSnapshot.data()?.plan === "pro" ? "pro" : "free",
+      billingCycleAtTime: billingCycle,
       specialty: clinicalCase.specialty,
       requestedSpecialty: specialty,
       requestedDifficulty: difficulty,

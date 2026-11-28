@@ -1,0 +1,24 @@
+{
+  "scope": "local_only_simulated_providers",
+  "date": "2026-11-28T18:37:48.476858+00:00",
+  "tests": 194,
+  "passed": 194,
+  "failed": 0,
+  "typescript": "passed",
+  "eslint": "passed",
+  "build": {
+    "mode": "webpack_compile_without_release_generation",
+    "compiled": true
+  },
+  "ui": [
+    "desktop",
+    "mobile_390px_no_page_overflow",
+    "csv_sha256_verified",
+    "native_csv_download_saved",
+    "alert_acknowledged_persisted"
+  ],
+  "external_homologation": "not_requested_user_chose_local",
+  "deployment": "not_executed",
+  "paid_calls": 0,
+  "real_firestore_mutations": 0
+}

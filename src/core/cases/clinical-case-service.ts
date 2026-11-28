@@ -121,23 +121,5 @@ export async function getPublicGameCase(uid: string, gameId: string): Promise<Pu
   };
 }
 
-export type DiagnosisEvaluation = "correct" | "partial" | "incorrect";
-
-function normalizeDiagnosis(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-function includesAlias(normalizedHypothesis: string, aliases: string[]) {
-  return aliases.some((alias) => {
-    const normalizedAlias = normalizeDiagnosis(alias);
-    return normalizedAlias.length > 0 && (` ${normalizedHypothesis} `.includes(` ${normalizedAlias} `));
-  });
-}
-
-export function evaluateDiagnosis(hypothesis: string, correctAliases: string[], partialAliases: string[]): DiagnosisEvaluation {
-  const normalizedHypothesis = normalizeDiagnosis(hypothesis);
-  if (!normalizedHypothesis) return "incorrect";
-  if (includesAlias(normalizedHypothesis, correctAliases)) return "correct";
-  if (includesAlias(normalizedHypothesis, partialAliases)) return "partial";
-  return "incorrect";
-}
+export { classifyDiagnosisLocally as evaluateDiagnosis } from "./diagnosis-classifier";
+export type { DiagnosisEvaluation } from "./diagnosis-classifier";

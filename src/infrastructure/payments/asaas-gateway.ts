@@ -83,6 +83,10 @@ export class AsaasGateway implements PaymentGateway {
     };
   }
 
+  async getPayment(id: string) {
+    return this.request(`/payments/${encodeURIComponent(id)}`);
+  }
+
   async getPixAuthorization(id: string) {
     return this.request(`/pix/automatic/authorizations/${encodeURIComponent(id)}`);
   }
@@ -139,7 +143,7 @@ export async function syncAsaasWebhook(webhookUrl: string, email: string) {
   ]);
   const webhooks = Array.isArray(list.data) ? list.data as JsonObject[] : [];
   const current = webhooks.find((item) => item.url === webhookUrl);
-  const body = { name: "IAgnóstico", url: webhookUrl, email, enabled: true, interrupted: false, apiVersion: 3, authToken: settings.webhookToken, sendType: "SEQUENTIALLY", events: ["PAYMENT_CREATED", "PAYMENT_UPDATED", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_DELETED", "PAYMENT_RESTORED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED", "PAYMENT_AWAITING_RISK_ANALYSIS", "PAYMENT_APPROVED_BY_RISK_ANALYSIS", "PAYMENT_REPROVED_BY_RISK_ANALYSIS", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CREATED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED"] };
+  const body = { name: "IAgnóstico", url: webhookUrl, email, enabled: true, interrupted: false, apiVersion: 3, authToken: settings.webhookToken, sendType: "SEQUENTIALLY", events: ["PAYMENT_CREATED", "PAYMENT_UPDATED", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_DELETED", "PAYMENT_RESTORED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED", "PAYMENT_AWAITING_RISK_ANALYSIS", "PAYMENT_APPROVED_BY_RISK_ANALYSIS", "PAYMENT_REPROVED_BY_RISK_ANALYSIS", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CREATED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED"] };
   const result = await call(current && typeof current.id === "string" ? `/webhooks/${encodeURIComponent(current.id)}` : "/webhooks", { method: current ? "PUT" : "POST", body: JSON.stringify(body) });
   const rawDocument = typeof commercialInfo.cpfCnpj === "string" ? commercialInfo.cpfCnpj.replace(/\D/g, "") : "";
   const maskedDocument = rawDocument.length > 4 ? `${"•".repeat(rawDocument.length - 4)}${rawDocument.slice(-4)}` : rawDocument;

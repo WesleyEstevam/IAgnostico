@@ -161,3 +161,11 @@ export async function getResumableCheckout(uid: string, planId: string, cycle: B
   const expiresAt = session.expiresAt instanceof Timestamp ? session.expiresAt.toDate().toISOString() : new Date().toISOString();
   return { checkoutId: id, expiresAt, method: String(session.method), status: String(session.status), qrCodePayload: typeof session.qrCodePayload === "string" ? session.qrCodePayload : undefined, qrCodeImage: typeof session.qrCodeImage === "string" ? session.qrCodeImage : undefined };
 }
+
+/** Snapshot for new telemetry only; never infer historical cycles from current subscriptions. */
+export async function getTelemetryBillingCycle(uid: string, data?: FirebaseFirestore.DocumentData): Promise<"monthly" | "annual" | null> {
+  const id = data?.billing?.currentSubscriptionId;
+  if (data?.plan !== "pro" || typeof id !== "string") return null;
+  const subscription = (await getFirebaseAdminFirestore().collection("subscriptions").doc(id).get()).data();
+  return subscription?.uid === uid && subscription.testMode !== true && ["monthly", "annual"].includes(subscription.cycle) ? subscription.cycle : null;
+}

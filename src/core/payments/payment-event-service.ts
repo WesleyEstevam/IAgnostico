@@ -2,10 +2,12 @@ import "server-only";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { getPublicPlans } from "@/core/admin/plan-admin-service";
+import { recordAsaasFinancialFacts, providerInstant, paymentServiceStart } from "@/core/finance/payment-facts";
+import { addMonthsClamped } from "@/core/finance/money";
 type JsonObject = Record<string, unknown>;
 const successfulPayments = new Set(["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"]);
 
-export async function processPaymentEvent(event: string, payment?: JsonObject) {
+export async function processPaymentEvent(event: string, payment?: JsonObject, eventAt?: string) {
   if (!payment || typeof payment.id !== "string") return;
   const firestore = getFirebaseAdminFirestore();
   let checkoutId = typeof payment.externalReference === "string" ? payment.externalReference : "";
@@ -24,25 +26,44 @@ export async function processPaymentEvent(event: string, payment?: JsonObject) {
   if (!subscriptionDocument.exists || typeof subscription?.uid !== "string") return;
   const uid = subscription.uid as string;
   const paymentRef = firestore.collection("users").doc(uid).collection("billingPayments").doc(payment.id);
-  const paymentDocument = await paymentRef.get();
-  const amountCents = typeof payment.value === "number" ? Math.round(payment.value * 100) : subscription.amountCents ?? 0;
-  const status = typeof payment.status === "string" ? payment.status : event.replace("PAYMENT_", "");
-  const batch = firestore.batch();
-  if (subscription.testMode !== true) batch.set(paymentRef, { provider: "asaas", providerPaymentId: payment.id, providerSubscriptionId: payment.subscription ?? subscription.providerSubscriptionId ?? null, checkoutId, description: `Plano ${subscription.planId ?? "IAgnóstico"}`, method: payment.billingType ?? subscription.method ?? null, amountCents, status, paidAt: successfulPayments.has(event) ? FieldValue.serverTimestamp() : null, createdAt: paymentDocument.data()?.createdAt ?? FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  batch.set(subscriptionRef, { providerPaymentId: payment.id, status: status.toLowerCase(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  if (successfulPayments.has(event) && subscription.testMode !== true) {
-    const cycle = subscription.cycle === "annual" ? "annual" : "monthly"; const periodStart = new Date(); const periodEnd = new Date(periodStart); if (cycle === "annual") periodEnd.setFullYear(periodEnd.getFullYear() + 1); else periodEnd.setMonth(periodEnd.getMonth() + 1);
-    const plans = await getPublicPlans(); const plan = plans.find((item) => item.id === subscription.planId);
-    batch.set(subscriptionRef, { status: "active", currentPeriodStart: Timestamp.fromDate(periodStart), currentPeriodEnd: Timestamp.fromDate(periodEnd), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    batch.set(firestore.collection("users").doc(uid), { plan: subscription.planId ?? "pro", subscriptionStatus: "active", ...(plan ? { shifts: { current: plan.dailyShifts, max: plan.dailyShifts } } : {}), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    batch.set(firestore.collection("checkoutSessions").doc(checkoutId), { status: "paid", paymentConfirmed: true, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    if (!paymentDocument.exists && typeof subscription.couponCode === "string" && subscription.couponCode) batch.set(firestore.collection("coupons").doc(subscription.couponCode), { redemptions: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  }
-  if (["PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED"].includes(event) && subscription.testMode !== true) {
-    batch.set(subscriptionRef, { status: "refunded", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    batch.set(firestore.collection("users").doc(uid), { plan: "free", subscriptionStatus: "refunded", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  }
-  await batch.commit();
+  // Finance stores only allowlisted canonical payment facts; provider redelivery never adds revenue twice.
+  await recordAsaasFinancialFacts(event, payment, { ...subscription, checkoutId }, eventAt);
+  const plans = successfulPayments.has(event) ? await getPublicPlans() : [];
+  await firestore.runTransaction(async transaction => {
+    const [paymentDocument, currentSubscription] = await Promise.all([transaction.get(paymentRef), transaction.get(subscriptionRef)]);
+    const previous = paymentDocument.data() || {};
+    const data = currentSubscription.data() || subscription;
+    const refunded = ["PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED"].includes(event);
+    const alreadyRefunded = previous.refundSeen === true || ["REFUNDED", "PARTIALLY_REFUNDED", "REFUND_REQUESTED"].includes(previous.status);
+    const alreadyGranted = previous.entitlementGranted === true || Boolean(previous.paidAt);
+    const paidAt = providerInstant(payment.confirmedDate) || providerInstant(payment.paymentDate) || providerInstant(eventAt) || new Date().toISOString();
+    const amountCents = typeof payment.value === "number" ? Math.round(payment.value * 100) : data.amountCents ?? 0;
+    const status = typeof payment.status === "string" ? payment.status : event.replace("PAYMENT_", "");
+    if (data.testMode !== true) transaction.set(paymentRef, {
+      provider: "asaas", providerPaymentId: payment.id, providerSubscriptionId: payment.subscription ?? data.providerSubscriptionId ?? null,
+      checkoutId, description: `Plano ${data.planId ?? "IAgnóstico"}`, method: payment.billingType ?? data.method ?? null,
+      amountCents, status: alreadyRefunded && successfulPayments.has(event) ? previous.status : status,
+      paidAt: previous.paidAt || (successfulPayments.has(event) ? Timestamp.fromDate(new Date(paidAt)) : null),
+      entitlementGranted: alreadyGranted || successfulPayments.has(event) && !alreadyRefunded,
+      refundSeen: alreadyRefunded || refunded, createdAt: previous.createdAt ?? FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    if (!(successfulPayments.has(event) && (alreadyRefunded || alreadyGranted))) transaction.set(subscriptionRef, { providerPaymentId: payment.id, status: status.toLowerCase(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (successfulPayments.has(event) && data.testMode !== true && !alreadyRefunded) {
+      if (!alreadyGranted) {
+        const start = paymentServiceStart(data, String(payment.id), paidAt);
+        const end = addMonthsClamped(start, data.cycle === "annual" ? 12 : 1);
+        const plan = plans.find(item => item.id === data.planId);
+        transaction.set(subscriptionRef, { status: "active", lastEntitlementPaymentId: payment.id, currentPeriodStart: Timestamp.fromDate(new Date(start)), currentPeriodEnd: Timestamp.fromDate(new Date(end)), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        transaction.set(firestore.collection("users").doc(uid), { plan: data.planId ?? "pro", subscriptionStatus: "active", ...(plan ? { shifts: { current: plan.dailyShifts, max: plan.dailyShifts } } : {}), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        if (typeof data.couponCode === "string" && data.couponCode) transaction.set(firestore.collection("coupons").doc(data.couponCode), { redemptions: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      }
+      transaction.set(firestore.collection("checkoutSessions").doc(checkoutId), { status: "paid", paymentConfirmed: true, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    }
+    if (refunded && data.testMode !== true) {
+      transaction.set(subscriptionRef, { status: "refunded", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      transaction.set(firestore.collection("users").doc(uid), { plan: "free", subscriptionStatus: "refunded", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    }
+  });
 }
 
 export async function processPixAuthorization(event: string, authorization?: JsonObject) {

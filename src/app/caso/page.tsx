@@ -1,5 +1,6 @@
 "use client";
 
+import { AI_TEXT_LIMITS } from "@/core/ai/limits";
 import Link from "next/link";
 import Image from "next/image";
 import { Navbar } from "@/presentation/components/shared/navbar";
@@ -11,7 +12,7 @@ import { refreshAuthSession } from "@/presentation/auth/auth-store";
 type Msg = { who: "patient" | "you"; text: string };
 type CaseResult = {
   reason: "tempo" | "diagnostico";
-  evaluation: "correct" | "partial" | "incorrect";
+  evaluation: "correct" | "partial" | "incorrect" | "unavailable";
   correct: boolean;
   xpEarned: number;
   remainingSeconds: number;
@@ -56,6 +57,8 @@ export default function CasePage() {
   const hypothesisRef = useRef(hypothesis);
   const finishRef = useRef<(reason: "tempo" | "diagnostico") => void>(() => undefined);
   const savingRef = useRef(false);
+  const chatInFlightRef = useRef(false);
+  const pendingChatRef = useRef<{ message: string; requestId: string; appended: boolean } | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const { playing, start, stop, toggle } = useEmergencyAmbience();
   const { play: playChatBubble, unlock: unlockChatBubble } = useChatBubbleSound();
@@ -178,38 +181,60 @@ export default function CasePage() {
 
   const send = async () => {
     const message = input.trim();
-    if (!message || sendingMessage || finishedReason || remainingChatMessages <= 0) return;
+    if (!message || chatInFlightRef.current || sendingMessage || finishedReason || remainingChatMessages <= 0) return;
     const gameId = new URLSearchParams(window.location.search).get("partida");
     if (!gameId) return;
 
+    if (pendingChatRef.current?.message !== message) pendingChatRef.current = { message, requestId: crypto.randomUUID(), appended: false };
+    const pending = pendingChatRef.current;
+    if (!pending) return;
+    chatInFlightRef.current = true;
     unlockChatBubble();
     setInput("");
     setChatError(undefined);
     setSendingMessage(true);
-    setMsgs((current) => [...current, { who: "you", text: message }]);
+    if (!pending.appended) { setMsgs((current) => [...current, { who: "you", text: message }]); pending.appended = true; }
 
     try {
+      // Preserve only an opaque id and a digest through reloads, never the question text.
+      const storageKey = `iagnostico:chat:${gameId}`;
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(message)))).map(byte => byte.toString(16).padStart(2, "0")).join("");
+      try {
+        const stored = JSON.parse(sessionStorage.getItem(storageKey) || "null") as { digest?: string; requestId?: string } | null;
+        if (stored?.digest === digest && stored.requestId && /^[a-f0-9-]{36}$/i.test(stored.requestId)) pending.requestId = stored.requestId;
+        sessionStorage.setItem(storageKey, JSON.stringify({ digest, requestId: pending.requestId }));
+      } catch { /* Browsers may disable storage; in-memory deduplication still applies. */ }
       const response = await fetch(`/api/games/${encodeURIComponent(gameId)}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, requestId: pending.requestId }),
       });
       const payload = (await response.json()) as {
         reply?: string;
         remainingMessages?: number;
         error?: string;
+        code?: string;
       };
-      if (!response.ok || !payload.reply)
+      if (!response.ok || !payload.reply) {
+        if (payload.code === "ai_request_failed") {
+          pendingChatRef.current = null;
+          try { sessionStorage.removeItem(storageKey); } catch { /* Storage can be unavailable. */ }
+        }
         throw new Error(payload.error ?? "O paciente não conseguiu responder agora.");
+      }
+      pendingChatRef.current = null;
+      try { sessionStorage.removeItem(storageKey); } catch { /* Storage can be unavailable. */ }
       setMsgs((current) => [...current, { who: "patient", text: payload.reply! }]);
       playChatBubble();
       if (typeof payload.remainingMessages === "number")
         setRemainingChatMessages(payload.remainingMessages);
     } catch (error) {
+      setInput(message);
       setChatError(
         error instanceof Error ? error.message : "O paciente não conseguiu responder agora.",
       );
     } finally {
+      chatInFlightRef.current = false;
       setSendingMessage(false);
     }
   };
@@ -370,7 +395,7 @@ export default function CasePage() {
                       void send();
                     }
                   }}
-                  maxLength={500}
+                  maxLength={AI_TEXT_LIMITS.questionCharacters}
                   disabled={sendingMessage || Boolean(finishedReason) || remainingChatMessages <= 0}
                   placeholder={
                     remainingChatMessages > 0
@@ -433,6 +458,8 @@ export default function CasePage() {
               </h3>
               <textarea
                 value={hypothesis}
+                maxLength={AI_TEXT_LIMITS.diagnosisCharacters}
+                disabled={Boolean(finishedReason)}
                 onChange={(e) => setHypothesis(e.target.value)}
                 rows={4}
                 placeholder="Digite sua principal hipótese diagnóstica…"
@@ -441,7 +468,7 @@ export default function CasePage() {
               <button
                 type="button"
                 onClick={finishCase}
-                disabled={savingResult || Boolean(result)}
+                disabled={sendingMessage || savingResult || Boolean(result)}
                 className="mt-3 btn-pop w-full bg-primary text-primary-foreground shadow-[var(--shadow-pop)] text-sm"
               >
                 {savingResult
@@ -515,7 +542,7 @@ export default function CasePage() {
             aria-labelledby="result-title"
           >
             <div
-              className={`p-7 text-center text-white sm:p-9 ${result.evaluation === "correct" ? "bg-primary" : result.evaluation === "partial" ? "bg-info" : "bg-streak"}`}
+              className={`p-7 text-center text-white sm:p-9 ${result.evaluation === "correct" ? "bg-primary" : (result.evaluation === "partial" || result.evaluation === "unavailable") ? "bg-info" : "bg-streak"}`}
             >
               <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-white/20 text-4xl">
                 {result.evaluation === "correct" ? (
@@ -541,13 +568,13 @@ export default function CasePage() {
                       ? "✓"
                       : result.evaluation === "partial"
                         ? "◐"
-                        : "✕"}
+                        : result.evaluation === "unavailable" ? "…" : "✕"}
                   </span>
                   {result.evaluation === "correct"
                     ? "Resposta correta"
                     : result.evaluation === "partial"
                       ? "Chegou perto"
-                      : "Resposta incorreta"}
+                      : result.evaluation === "unavailable" ? "Avaliação indisponível" : "Resposta incorreta"}
                 </span>
               </div>
               <h2 id="result-title" className="mt-2 text-3xl font-extrabold sm:text-4xl">
@@ -555,7 +582,9 @@ export default function CasePage() {
                   ? "Diagnóstico correto!"
                   : result.evaluation === "partial"
                     ? "Você chegou perto!"
-                    : result.reason === "tempo"
+                    : result.evaluation === "unavailable"
+                      ? "Atendimento concluído"
+                      : result.reason === "tempo"
                       ? "O tempo acabou"
                       : "Vamos revisar o caso"}
               </h2>

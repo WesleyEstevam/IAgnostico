@@ -1,3 +1,4 @@
+import { recordPlanLimit } from "@/core/ai/alert-service";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
@@ -24,11 +25,14 @@ export async function POST(request: NextRequest) {
   const user = await getCurrentFirebaseUser();
   if (!user) return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
 
+  let limitRequestId: string | null = null;
   try {
     const input = startShiftSchema.parse(await request.json());
+    limitRequestId = input.requestId;
     return NextResponse.json(await startShift(user.uid, input.specialty, input.difficulty, input.requestId));
   } catch (error) {
     if (error instanceof NoShiftsAvailableError) {
+      if (limitRequestId) await recordPlanLimit(user.uid, "shifts", limitRequestId).catch(() => console.error("plan_limit_telemetry_failed"));
       return NextResponse.json(
         { code: "NO_SHIFTS_AVAILABLE", error: "Eles serão renovados amanhã." },
         { status: 409 },

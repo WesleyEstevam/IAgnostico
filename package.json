@@ -12,7 +12,8 @@
     "grant:admin": "node --env-file=.env.local scripts/grant-admin.mjs",
     "migrate:admin-users": "node --env-file=.env.local scripts/migrate-admin-user-projections.mjs",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:ai": "node --test tests/ai-foundation.test.mjs tests/ai-instrumentation.test.mjs tests/ai-diagnosis.test.mjs tests/ai-finance.test.mjs tests/ai-panel.test.mjs tests/ai-acceptance.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
