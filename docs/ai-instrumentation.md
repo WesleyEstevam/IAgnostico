@@ -36,10 +36,10 @@ As variáveis novas estão em `.env.example`; definir no `.env.local` e na Verce
 | --- | --- |
 | `AI_BUDGET_ENABLED` | `false`: bloqueia novas gerações; `true` exige tetos suficientes |
 | `AI_BUDGET_TOTAL_USD` | `0`: teto cumulativo interno desde a ativação deste ledger |
-| `AI_BUDGET_DAILY_USD` | `0`: teto global do dia |
-| `AI_BUDGET_MONTHLY_USD` | `0`: teto global do mês |
-| `AI_BUDGET_USER_DAILY_USD` | `0`: teto por jogador/dia |
-| `AI_BUDGET_SAFETY_USD` | `0`: margem subtraída do teto total |
+| `AI_BUDGET_DAILY_USD` | `0` desativa o teto global diário; valor positivo define o teto |
+| `AI_BUDGET_MONTHLY_USD` | `0` desativa o teto global mensal; valor positivo define o teto |
+| `AI_BUDGET_USER_DAILY_USD` | `0` desativa o teto por jogador/dia; valor positivo define o teto |
+| `AI_BUDGET_SAFETY_USD` | `0` não reserva margem do teto total |
 | `AI_MAX_CONCURRENT_REQUESTS` | `10`: concorrência global; inteiro 1–1000 |
 | `AI_MAX_CONCURRENT_USER_REQUESTS` | `1`: concorrência por jogador; inteiro 1–1000 |
 | `AI_MAX_USER_REQUESTS_PER_MINUTE` | `10`: janela de 60 segundos por jogador; inteiro 1–1000 |

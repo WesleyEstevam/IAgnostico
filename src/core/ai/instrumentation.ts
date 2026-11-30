@@ -62,9 +62,10 @@ export function budgetScopes(uid: string, at: Date, config = getAIBudgetConfig()
   const prefix = config.namespace;
   return [
     { id: `${prefix}-total`, limit: BigInt(config.total) - BigInt(config.safety) },
-    { id: `${prefix}-day-${day}`, limit: BigInt(config.day) },
-    { id: `${prefix}-month-${day.slice(0, 7)}`, limit: BigInt(config.month) },
-    { id: `${prefix}-user-${hash(uid)}-${day}`, limit: BigInt(config.userDay) },
+    // Zero disables only the optional period/player ceiling. The global total remains mandatory.
+    { id: `${prefix}-day-${day}`, limit: BigInt(config.day) > BigInt(0) ? BigInt(config.day) : null },
+    { id: `${prefix}-month-${day.slice(0, 7)}`, limit: BigInt(config.month) > BigInt(0) ? BigInt(config.month) : null },
+    { id: `${prefix}-user-${hash(uid)}-${day}`, limit: BigInt(config.userDay) > BigInt(0) ? BigInt(config.userDay) : null },
     // Stable across midnight: concurrency and rate limiting must not reset with the daily budget.
     { id: `${prefix}-user-${hash(uid)}-total`, limit: BigInt(config.total) },
   ];
@@ -92,7 +93,7 @@ export async function reserveChat(transaction: Transaction, input: {
     const data = snapshots[i].data();
     if (i === 0 && (data?.activeCount || 0) >= config.maxConcurrent || i === 4 && (data?.activeCount || 0) >= config.maxConcurrentUser) throw new AIRequestPendingError();
     if (i === 4 && Date.now() - (data?.windowStartedAt || 0) < 60000 && (data?.windowAttempts || 0) >= config.maxUserRequestsPerMinute) throw new AIBudgetError();
-    if (scope.limit <= BigInt(0) || BigInt(data?.spentUnits || "0") + BigInt(data?.reservedUnits || "0") + reservation.units > scope.limit) throw new AIBudgetError();
+    if (scope.limit !== null && (scope.limit <= BigInt(0) || BigInt(data?.spentUnits || "0") + BigInt(data?.reservedUnits || "0") + reservation.units > scope.limit)) throw new AIBudgetError();
   });
   const gameSnapshot = await transaction.get(db.collection("gameSessions").doc(input.gameId));
   const cycle = gameSnapshot.data()?.billingCycleAtTime;

@@ -69,6 +69,18 @@ for (const env of [{ AI_BUDGET_ENABLED: "false" }, { AI_BUDGET_TOTAL_USD: "0" },
   });
 }
 
+test("zero disables optional daily, monthly and per-user caps while preserving the global cap", async () => {
+  const h = harness({ env: { AI_BUDGET_DAILY_USD: "0", AI_BUDGET_MONTHLY_USD: "0", AI_BUDGET_USER_DAILY_USD: "0", AI_BUDGET_SAFETY_USD: "0" } });
+  const scopes = h.ai.budgetScopes("owner", new Date());
+  assert.notEqual(scopes[0].limit, null);
+  assert.equal(scopes[1].limit, null);
+  assert.equal(scopes[2].limit, null);
+  assert.equal(scopes[3].limit, null);
+  const response = await h.chatWithPatient("owner", "game", question, "request-unlimited-periods");
+  assert.equal(response.reply, "A dor começou ontem.");
+  assert.equal(h.events()[0].phase, "settled");
+});
+
 test("missing key releases all reservations exactly once and refunds quota", async () => {
   const h = harness({ env: { OPENAI_API_KEY: "" } });
   await assert.rejects(h.chatWithPatient("owner", "game", question, "request-1"));
