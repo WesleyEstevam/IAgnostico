@@ -1,7 +1,7 @@
 import { recordPlanLimit } from "@/core/ai/alert-service";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { AIBudgetError, AIRequestPendingError, AIRequestConflictError, AIRequestFailedError } from "@/core/ai/instrumentation";
+import { AIBudgetError, AIConfigurationError, AIRequestPendingError, AIRequestConflictError, AIRequestFailedError } from "@/core/ai/instrumentation";
 import { AI_TEXT_LIMITS } from "@/core/ai/limits";
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
 import {
@@ -37,6 +37,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     limitIdentity = { requestId: input.requestId, gameId };
     return NextResponse.json(await chatWithPatient(user.uid, gameId, input.message, input.requestId));
   } catch (error) {
+    if (error instanceof AIConfigurationError) {
+      console.error("Configuração de IA inválida no chat", { setting: error.setting });
+      return NextResponse.json({ error: "O chat está temporariamente indisponível. A configuração de IA precisa ser revisada." }, { status: 503 });
+    }
     if (error instanceof AIBudgetError) return NextResponse.json({ error: "O chat está temporariamente indisponível. Você pode continuar o atendimento e utilizar os exames.", code: "ai_budget_unavailable" }, { status: 503 });
     if (error instanceof AIRequestPendingError) return NextResponse.json({ error: "Uma pergunta ainda está sendo processada. Aguarde e tente novamente.", code: "ai_pending" }, { status: 409, headers: { "Retry-After": "5" } });
     if (error instanceof AIRequestConflictError) return NextResponse.json({ error: "Identificador de envio já utilizado para outra pergunta.", code: "ai_request_conflict" }, { status: 409 });

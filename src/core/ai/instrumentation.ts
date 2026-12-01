@@ -17,6 +17,12 @@ export function usdUnits(value: string): bigint {
 }
 export function unitsUsd(value: bigint) { return `${value / scale}.${String(value % scale).padStart(12, "0")}`; }
 export class AIBudgetError extends Error {}
+export class AIConfigurationError extends Error {
+  constructor(public readonly setting: string) {
+    super("Configuração de orçamento de IA inválida.");
+    this.name = "AIConfigurationError";
+  }
+}
 export class AIRequestPendingError extends Error {}
 export class AIRequestConflictError extends Error {}
 export class AIRequestFailedError extends Error {}
@@ -27,11 +33,14 @@ export function requestIdentity(uid: string, gameId: string, requestId: string, 
 }
 function positiveInteger(value: string | undefined, fallback: number) {
   if (value === undefined || value === "") return fallback;
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 1000) throw new Error("Limite de IA inválido.");
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 1000) throw new AIConfigurationError("AI_MAX_CONCURRENT_REQUESTS, AI_MAX_CONCURRENT_USER_REQUESTS ou AI_MAX_USER_REQUESTS_PER_MINUTE");
   return Number(value);
 }
 export function getAIBudgetConfig(env = process.env) {
-  const amount = (key: string) => usdUnits(env[key]?.trim() || "0").toString();
+  const amount = (key: string) => {
+    try { return usdUnits(env[key]?.trim() || "0").toString(); }
+    catch { throw new AIConfigurationError(key); }
+  };
   const environment = env.VERCEL_ENV || env.NODE_ENV || "development";
   const project = env.OPENAI_PROJECT_ID?.trim() || "default-project";
   return {

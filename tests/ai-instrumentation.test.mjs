@@ -81,6 +81,11 @@ test("zero disables optional daily, monthly and per-user caps while preserving t
   assert.equal(h.events()[0].phase, "settled");
 });
 
+test("invalid budget values identify the setting without exposing its value", () => {
+  const h = harness({ env: { AI_BUDGET_DAILY_USD: "0.00\\" } });
+  assert.throws(() => h.ai.getAIBudgetConfig(), error => error instanceof h.ai.AIConfigurationError && error.setting === "AI_BUDGET_DAILY_USD");
+});
+
 test("missing key releases all reservations exactly once and refunds quota", async () => {
   const h = harness({ env: { OPENAI_API_KEY: "" } });
   await assert.rejects(h.chatWithPatient("owner", "game", question, "request-1"));
