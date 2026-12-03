@@ -2,7 +2,8 @@ import "server-only";
 
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
-import { requestIdentity, productRequestRef, reserveChat, markChatDispatch, settleChat, AIRequestPendingError, AIRequestConflictError, AIRequestFailedError } from "@/core/ai/instrumentation";
+import { requestIdentity, productRequestRef, reserveChat, markChatDispatch, settleChat, AIBudgetError, AIConfigurationError, AIRequestPendingError, AIRequestConflictError, AIRequestFailedError } from "@/core/ai/instrumentation";
+import { AITextConfigurationError } from "@/core/ai/config";
 import { AI_TEXT_LIMITS } from "@/core/ai/limits";
 import { generateText } from "@/infrastructure/ai/text-generation";
 import { hasActiveProAccess } from "@/core/payments/billing-service";
@@ -16,6 +17,12 @@ export class PatientChatForbiddenError extends Error {}
 export class PatientChatClosedError extends Error {}
 export class PatientChatLimitError extends Error {}
 export class PatientChatUnavailableError extends Error {}
+export class PatientChatInfrastructureError extends Error {
+  constructor(public readonly stage: "billing_lookup" | "request_preparation" | "result_settlement") {
+    super("Infraestrutura do chat indisponível.");
+    this.name = "PatientChatInfrastructureError";
+  }
+}
 
 function normalize(value: string) {
   return value
@@ -83,13 +90,19 @@ export async function chatWithPatient(uid: string, gameId: string, question: str
   const previousGame = await gameRef.get();
   const pendingId = previousGame.data()?.aiChatPending;
   if (previousGame.data()?.uid === uid && typeof pendingId === "string") await settleChat(pendingId, null, undefined, true);
-  const userSnapshot = await firestore.collection("users").doc(uid).get();
-  const pro = await hasActiveProAccess(uid, userSnapshot.data());
+  let userSnapshot; let pro: boolean;
+  try {
+    userSnapshot = await firestore.collection("users").doc(uid).get();
+    pro = await hasActiveProAccess(uid, userSnapshot.data());
+  } catch {
+    throw new PatientChatInfrastructureError("billing_lookup");
+  }
   const messageLimit = pro
     ? PRO_PATIENT_CHAT_MESSAGES
     : FREE_PATIENT_CHAT_MESSAGES;
 
-  const context = await firestore.runTransaction(async (transaction) => {
+  let context: Awaited<ReturnType<typeof firestore.runTransaction<{ replay: { reply: string; remainingMessages: number }; clinicalCase?: never; history?: never; messageCount?: never; attemptId?: never } | { replay?: never; clinicalCase: ClinicalCaseDocument; history: ChatMessage[]; messageCount: number; attemptId: string }>>>;
+  try { context = await firestore.runTransaction(async (transaction) => {
     const gameSnapshot = await transaction.get(gameRef);
     if (!gameSnapshot.exists) throw new PatientChatNotFoundError();
     const game = gameSnapshot.data()!;
@@ -134,7 +147,10 @@ export async function chatWithPatient(uid: string, gameId: string, question: str
       : [];
 
     return { clinicalCase, history, messageCount, attemptId };
-  });
+  }); } catch (error) {
+    if (error instanceof PatientChatNotFoundError || error instanceof PatientChatForbiddenError || error instanceof PatientChatClosedError || error instanceof PatientChatLimitError || error instanceof AIBudgetError || error instanceof AIConfigurationError || error instanceof AITextConfigurationError || error instanceof AIRequestPendingError || error instanceof AIRequestConflictError || error instanceof AIRequestFailedError) throw error;
+    throw new PatientChatInfrastructureError("request_preparation");
+  }
 
   if (context.replay) return context.replay;
   const generated = await generatePatientReply(context.clinicalCase!, [
@@ -146,7 +162,9 @@ export async function chatWithPatient(uid: string, gameId: string, question: str
       : generated.text
     : null;
   const reply = candidate && Array.from(candidate).length <= AI_TEXT_LIMITS.patientReplyCharacters ? candidate : null;
-  const delivered = await settleChat(identity.id, generated, reply ? { question: cleanQuestion, reply, messageLimit } : undefined);
+  let delivered: boolean;
+  try { delivered = await settleChat(identity.id, generated, reply ? { question: cleanQuestion, reply, messageLimit } : undefined); }
+  catch { throw new PatientChatInfrastructureError("result_settlement"); }
   if (!delivered || !reply) throw new PatientChatUnavailableError();
   return { reply, remainingMessages: Math.max(0, messageLimit - context.messageCount! - 1) };
 }

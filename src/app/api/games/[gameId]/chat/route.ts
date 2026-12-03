@@ -2,6 +2,7 @@ import { recordPlanLimit } from "@/core/ai/alert-service";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { AIBudgetError, AIConfigurationError, AIRequestPendingError, AIRequestConflictError, AIRequestFailedError } from "@/core/ai/instrumentation";
+import { AITextConfigurationError } from "@/core/ai/config";
 import { AI_TEXT_LIMITS } from "@/core/ai/limits";
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
 import {
@@ -11,6 +12,7 @@ import {
   PatientChatLimitError,
   PatientChatNotFoundError,
   PatientChatUnavailableError,
+  PatientChatInfrastructureError,
 } from "@/core/cases/patient-chat-service";
 import { isAllowedRequestOrigin } from "@/shared/security/request-origin";
 
@@ -41,6 +43,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       console.error("Configuração de IA inválida no chat", { setting: error.setting });
       return NextResponse.json({ error: "O chat está temporariamente indisponível. A configuração de IA precisa ser revisada." }, { status: 503 });
     }
+    if (error instanceof AITextConfigurationError) {
+      console.error("Configuração de geração de IA inválida no chat", { settings: error.settings });
+      return NextResponse.json({ error: "O chat está temporariamente indisponível. A configuração de IA precisa ser revisada." }, { status: 503 });
+    }
     if (error instanceof AIBudgetError) return NextResponse.json({ error: "O chat está temporariamente indisponível. Você pode continuar o atendimento e utilizar os exames.", code: "ai_budget_unavailable" }, { status: 503 });
     if (error instanceof AIRequestPendingError) return NextResponse.json({ error: "Uma pergunta ainda está sendo processada. Aguarde e tente novamente.", code: "ai_pending" }, { status: 409, headers: { "Retry-After": "5" } });
     if (error instanceof AIRequestConflictError) return NextResponse.json({ error: "Identificador de envio já utilizado para outra pergunta.", code: "ai_request_conflict" }, { status: 409 });
@@ -54,6 +60,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: "Sua cota de perguntas para esse paciente se esgotaram" }, { status: 429 });
     }
     if (error instanceof PatientChatUnavailableError) return NextResponse.json({ error: "O chat do paciente está indisponível no momento. Sua cota de perguntas foi preservada. Tente novamente mais tarde." }, { status: 503 });
+    if (error instanceof PatientChatInfrastructureError) {
+      console.error("Falha de infraestrutura no chat", { stage: error.stage });
+      return NextResponse.json({ error: "O chat está temporariamente indisponível. Tente novamente mais tarde." }, { status: 503 });
+    }
     console.error("Falha no chat do paciente", { error: error instanceof Error ? error.name : "unknown" });
     return NextResponse.json({ error: "O paciente não conseguiu responder agora." }, { status: 500 });
   }
