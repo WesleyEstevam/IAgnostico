@@ -127,6 +127,7 @@ export async function getPlayerProgress(uid: string) {
   });
 
   return {
+    plan: userSnapshot.data()?.plan === "pro" ? "pro" as const : "free" as const,
     stats,
     weekly,
     weeklyXp: currentWeekGames.reduce((total, game) => total + numberValue(game.result?.xpEarned), 0),

@@ -11,7 +11,7 @@ import { ShiftCta } from "@/presentation/components/dashboard/shift-cta";
 export default async function Dashboard() {
   const user = await getCurrentFirebaseUser();
   if (!user) redirect("/login");
-  const [{ stats }, shifts] = await Promise.all([
+  const [{ stats, plan }, shifts] = await Promise.all([
     getPlayerProgress(user.uid),
     getRefreshedShiftBalance(user.uid),
   ]);
@@ -30,7 +30,7 @@ export default async function Dashboard() {
 
         <div className="pointer-events-none fixed inset-0 z-20 grid place-items-center p-4">
           <div className="pointer-events-auto flex w-full max-w-md justify-center">
-            <ShiftCta shiftsAvailable={shifts.current} />
+            <ShiftCta shiftsAvailable={shifts.current} plan={plan} />
           </div>
         </div>
 

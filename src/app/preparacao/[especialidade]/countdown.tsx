@@ -57,8 +57,6 @@ export function Countdown({ especialidade, dificuldade }: CountdownProps) {
       window.setTimeout(() => {
         setEtapa("1");
         tocarBipe(720);
-      }, 2000),
-      window.setTimeout(() => {
         const start = async () => {
           const storageKey = `iagnostico:shift-request:${especialidade}:${dificuldade}`;
           const requestId = window.sessionStorage.getItem(storageKey) ?? crypto.randomUUID();
@@ -81,13 +79,14 @@ export function Countdown({ especialidade, dificuldade }: CountdownProps) {
             setEtapa("começou");
             tocarBipe(900, 0.18);
             tocarBipe(1120, 0.22, 0.2);
-            await refreshAuthSession();
+            // The session update is useful for the navbar, but must not delay the clinical case.
+            void refreshAuthSession();
             timers.push(
               window.setTimeout(() => {
                 router.replace(
                   `/caso?especialidade=${encodeURIComponent(especialidade)}&partida=${encodeURIComponent(payload.gameId!)}`,
                 );
-              }, 1300),
+              }, 450),
             );
           } catch (error) {
             if (!cancelled)
@@ -97,7 +96,7 @@ export function Countdown({ especialidade, dificuldade }: CountdownProps) {
           }
         };
         void start();
-      }, 3000),
+      }, 2000),
     ];
 
     return () => {
