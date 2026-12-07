@@ -16,7 +16,13 @@ export function usdUnits(value: string): bigint {
   return BigInt(whole) * scale + BigInt(fraction.padEnd(12, "0"));
 }
 export function unitsUsd(value: bigint) { return `${value / scale}.${String(value % scale).padStart(12, "0")}`; }
-export class AIBudgetError extends Error {}
+export type AIBudgetBlockReason = "budget_disabled" | "pricing_unavailable" | "credit_guard" | "rate_limit" | "budget_limit";
+export class AIBudgetError extends Error {
+  constructor(public readonly reason: AIBudgetBlockReason = "budget_limit") {
+    super("Orçamento de IA indisponível.");
+    this.name = "AIBudgetError";
+  }
+}
 export class AIConfigurationError extends Error {
   constructor(public readonly setting: string) {
     super("Configuração de orçamento de IA inválida.");
@@ -57,7 +63,7 @@ export function getAIBudgetConfig(env = process.env) {
 export function maximumChatReservation(at = new Date().toISOString(), feature: AIFeature = "chat") {
   const config = getAIConfig();
   const price = resolveAIPricing(config.model, config.serviceTier, at);
-  if (!price || config.limits[feature].maxInputTokens > price.inputContextMaxTokens) throw new AIBudgetError();
+  if (!price || config.limits[feature].maxInputTokens > price.inputContextMaxTokens) throw new AIBudgetError("pricing_unavailable");
   // Reserve the most expensive input category, including explicit cache writes.
   const rate = [price.inputPerMillionUsd, price.cachedInputPerMillionUsd, price.cacheWritePerMillionUsd]
     .map(usdUnits).reduce((a, b) => a > b ? a : b);
@@ -88,7 +94,7 @@ export async function reserveChat(transaction: Transaction, input: {
 }) {
   const db = getFirebaseAdminFirestore();
   const config = getAIBudgetConfig();
-  if (!config.enabled) throw new AIBudgetError();
+  if (!config.enabled) throw new AIBudgetError("budget_disabled");
   const reservation = maximumChatReservation(new Date().toISOString(), input.feature ?? "chat");
   const scopes = budgetScopes(input.uid, new Date(), config);
   const snapshots = await Promise.all(scopes.map(scope => transaction.get(db.collection("aiBudgets").doc(scope.id))));
@@ -96,13 +102,13 @@ export async function reserveChat(transaction: Transaction, input: {
     const credit = await transaction.get(db.collection("aiCreditAccounts").doc(config.namespace));
     const total = snapshots[0].data();
     const state = creditState(credit.data(), BigInt(total?.spentUnits || "0"), BigInt(total?.reservedUnits || "0"));
-    if (state.blocked || state.balanceUnits - BigInt(total?.reservedUnits || "0") - BigInt(config.safety) < reservation.units) throw new AIBudgetError();
+    if (state.blocked || state.balanceUnits - BigInt(total?.reservedUnits || "0") - BigInt(config.safety) < reservation.units) throw new AIBudgetError("credit_guard");
   }
   scopes.forEach((scope, i) => {
     const data = snapshots[i].data();
     if (i === 0 && (data?.activeCount || 0) >= config.maxConcurrent || i === 4 && (data?.activeCount || 0) >= config.maxConcurrentUser) throw new AIRequestPendingError();
-    if (i === 4 && Date.now() - (data?.windowStartedAt || 0) < 60000 && (data?.windowAttempts || 0) >= config.maxUserRequestsPerMinute) throw new AIBudgetError();
-    if (scope.limit !== null && (scope.limit <= BigInt(0) || BigInt(data?.spentUnits || "0") + BigInt(data?.reservedUnits || "0") + reservation.units > scope.limit)) throw new AIBudgetError();
+    if (i === 4 && Date.now() - (data?.windowStartedAt || 0) < 60000 && (data?.windowAttempts || 0) >= config.maxUserRequestsPerMinute) throw new AIBudgetError("rate_limit");
+    if (scope.limit !== null && (scope.limit <= BigInt(0) || BigInt(data?.spentUnits || "0") + BigInt(data?.reservedUnits || "0") + reservation.units > scope.limit)) throw new AIBudgetError("budget_limit");
   });
   const gameSnapshot = await transaction.get(db.collection("gameSessions").doc(input.gameId));
   const cycle = gameSnapshot.data()?.billingCycleAtTime;

@@ -47,7 +47,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       console.error("Configuração de geração de IA inválida no chat", { settings: error.settings });
       return NextResponse.json({ error: "O chat está temporariamente indisponível. A configuração de IA precisa ser revisada." }, { status: 503 });
     }
-    if (error instanceof AIBudgetError) return NextResponse.json({ error: "O chat está temporariamente indisponível. Você pode continuar o atendimento e utilizar os exames.", code: "ai_budget_unavailable" }, { status: 503 });
+    if (error instanceof AIBudgetError) {
+      console.error("Orçamento de IA bloqueou o chat", { reason: error.reason });
+      return NextResponse.json({ error: "O chat está temporariamente indisponível. Você pode continuar o atendimento e utilizar os exames.", code: "ai_budget_unavailable" }, { status: 503 });
+    }
     if (error instanceof AIRequestPendingError) return NextResponse.json({ error: "Uma pergunta ainda está sendo processada. Aguarde e tente novamente.", code: "ai_pending" }, { status: 409, headers: { "Retry-After": "5" } });
     if (error instanceof AIRequestConflictError) return NextResponse.json({ error: "Identificador de envio já utilizado para outra pergunta.", code: "ai_request_conflict" }, { status: 409 });
     if (error instanceof AIRequestFailedError) return NextResponse.json({ error: "Este envio foi encerrado sem resposta. Envie uma nova pergunta.", code: "ai_request_failed" }, { status: 409 });
