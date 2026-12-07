@@ -277,7 +277,7 @@ export default function CasePage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
+      <main data-clarity-mask className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
         {/* Case header */}
         <div className="card-pop p-5 mb-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
