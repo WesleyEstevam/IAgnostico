@@ -22,6 +22,9 @@ export function Navbar() {
     getAuthSnapshot,
     getServerAuthSnapshot,
   );
+  const visibleShiftTokens = isAuthenticated
+    ? Math.min(isAuthenticated.shifts.current, 5)
+    : 0;
 
   useEffect(() => {
     void refreshAuthSession();
@@ -45,24 +48,26 @@ export function Navbar() {
         {isAuthenticated && (
           <div
             aria-label={`${isAuthenticated.shifts.current} de ${isAuthenticated.shifts.max} plantões disponíveis`}
-            className="flex items-center gap-2 rounded-2xl border-2 border-primary/25 bg-primary/10 px-2 py-2 text-primary sm:px-3"
+            className="flex shrink-0 items-center gap-1.5 rounded-2xl border-2 border-primary/25 bg-primary/10 px-1.5 py-1.5 text-primary sm:gap-2 sm:px-3 sm:py-2"
           >
             <span className="hidden text-xs font-extrabold uppercase tracking-wide lg:inline">
               Plantões
             </span>
             <span className="shift-wave flex gap-1" aria-hidden="true">
-              {Array.from({ length: isAuthenticated.shifts.current }, (_, index) => index + 1).map(
+              {Array.from({ length: visibleShiftTokens }, (_, index) => index + 1).map(
                 (plantao) => (
                   <span
                     key={plantao}
-                    className="grid h-6 w-6 place-items-center rounded-full bg-primary text-xs text-primary-foreground shadow-[0_2px_0_0_var(--primary-dark)]"
+                    className={`grid h-5 w-5 place-items-center rounded-full bg-primary text-[10px] text-primary-foreground shadow-[0_2px_0_0_var(--primary-dark)] sm:h-6 sm:w-6 sm:text-xs ${
+                      plantao === 1 ? "" : "max-sm:hidden"
+                    }`}
                   >
                     ✚
                   </span>
                 ),
               )}
             </span>
-            <span className="text-xs font-extrabold">
+            <span className="whitespace-nowrap text-xs font-extrabold">
               {isAuthenticated.shifts.current}/{isAuthenticated.shifts.max}
             </span>
           </div>

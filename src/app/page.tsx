@@ -261,7 +261,7 @@ export default async function Landing() {
             </p>
             <ul className="mt-6 space-y-3">
               {[
-                { icon: "/dashboard-streak-3d.png", text: "Streaks diários que viciam" },
+                { icon: "/dashboard-streak-3d.png", text: "Sequências diárias que motivam" },
                 { icon: "/dashboard-xp-3d.png", text: "XP por raciocínio correto" },
                 { icon: "/dashboard-level-3d.png", text: "Conquistas por especialidade" },
                 { icon: "/landing-progress-3d.png", text: "Curva de evolução visual" },
@@ -284,7 +284,7 @@ export default async function Landing() {
               {
                 v: "12",
                 icon: "/dashboard-streak-3d.png",
-                l: "Dias de streak",
+                l: "Sequência de dias",
                 bg: "bg-streak/15",
                 c: "text-streak",
               },
@@ -405,7 +405,7 @@ export default async function Landing() {
             {
               n: "Rafael T.",
               u: "Interno · UNIFESP",
-              t: "Cada caso parece uma fase de jogo. Já bati streak de 45 dias.",
+              t: "Cada caso parece uma fase de jogo. Já cheguei a uma sequência de 45 dias.",
               c: "#1CB0F6",
             },
             {

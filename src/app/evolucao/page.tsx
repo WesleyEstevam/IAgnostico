@@ -30,7 +30,7 @@ export default async function Evolution() {
           { label: "Casos resolvidos", value: number.format(stats.casesPlayed), icon: "🩺", tone: "bg-primary/10 text-primary" },
           { label: "Acerto médio", value: `${stats.averageAccuracy}%`, icon: "🎯", tone: "bg-info/10 text-info" },
           { label: "XP esta semana", value: number.format(weeklyXp), icon: "★", tone: "bg-xp/15 text-xp-foreground" },
-          { label: "Streak atual", value: `${stats.streak} ${stats.streak === 1 ? "dia" : "dias"}`, icon: "🔥", tone: "bg-streak/15 text-streak" },
+          { label: "Sequência atual", value: `${stats.streak} ${stats.streak === 1 ? "dia" : "dias"}`, icon: "🔥", tone: "bg-streak/15 text-streak" },
         ].map((stat) => <div key={stat.label} className="card-pop p-5">
           <div className={`grid h-12 w-12 place-items-center rounded-2xl text-2xl ${stat.tone}`}>{stat.icon}</div>
           <div className="mt-3 text-3xl font-extrabold">{stat.value}</div>

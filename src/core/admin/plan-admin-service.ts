@@ -21,7 +21,7 @@ export type PublicPlan = {
 };
 
 export const DEFAULT_PLANS: Record<"free" | "pro", PublicPlan> = {
-  free: { id: "free", name: "Gratuito", priceCents: 0, priceSuffix: "para sempre", description: "Comece sem cartão de crédito.", features: ["3 casos por dia", "XP, streak e ranking", "3 especialidades"], ctaLabel: "Começar grátis", badge: "", highlighted: false, active: true, dailyShifts: 3, annualDiscountPercent: 0, order: 0 },
+  free: { id: "free", name: "Gratuito", priceCents: 0, priceSuffix: "para sempre", description: "Comece sem cartão de crédito.", features: ["3 casos por dia", "XP, sequência e ranking", "3 especialidades"], ctaLabel: "Começar grátis", badge: "", highlighted: false, active: true, dailyShifts: 3, annualDiscountPercent: 0, order: 0 },
   pro: { id: "pro", name: "Pro", priceCents: 4990, priceSuffix: "/mês", description: "Cancele quando quiser", features: ["10 casos por dia", "+10 especialidades", "Feedback avançado da IA", "Trilha personalizada de residência", "Análise de imagens"], ctaLabel: "Assinar Pro", badge: "Mais popular", highlighted: true, active: true, dailyShifts: 10, annualDiscountPercent: 20, order: 1 },
 };
 

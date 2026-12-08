@@ -4,7 +4,7 @@ import { AI_TEXT_LIMITS } from "@/core/ai/limits";
 import Link from "next/link";
 import Image from "next/image";
 import { Navbar } from "@/presentation/components/shared/navbar";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEmergencyAmbience } from "@/presentation/hooks/use-emergency-ambience";
 import { useChatBubbleSound } from "@/presentation/hooks/use-chat-bubble-sound";
 import { refreshAuthSession } from "@/presentation/auth/auth-store";
@@ -47,6 +47,7 @@ export default function CasePage() {
   const [sendingMessage, setSendingMessage] = useState(false);
   const [chatError, setChatError] = useState<string>();
   const [remainingChatMessages, setRemainingChatMessages] = useState(3);
+  const [mobileChatHeight, setMobileChatHeight] = useState<number>();
   const [showExitConfirmation, setShowExitConfirmation] = useState(false);
   const [hypothesis, setHypothesis] = useState("");
   const [secondsRemaining, setSecondsRemaining] = useState(0);
@@ -59,7 +60,8 @@ export default function CasePage() {
   const savingRef = useRef(false);
   const chatInFlightRef = useRef(false);
   const pendingChatRef = useRef<{ message: string; requestId: string; appended: boolean } | null>(null);
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatMessagesRef = useRef<HTMLDivElement>(null);
+  const chatMessageRefs = useRef(new Map<number, HTMLDivElement>());
   const { playing, start, stop, toggle } = useEmergencyAmbience();
   const { play: playChatBubble, unlock: unlockChatBubble } = useChatBubbleSound();
 
@@ -97,8 +99,25 @@ export default function CasePage() {
   });
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const chatMessages = chatMessagesRef.current;
+    if (!chatMessages) return;
+
+    chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: "smooth" });
   }, [msgs, sendingMessage]);
+
+  useLayoutEffect(() => {
+    const firstVisibleMessage = Math.max(0, msgs.length - 4);
+    const visibleMessages = msgs.slice(firstVisibleMessage);
+    if (!visibleMessages.length) return;
+
+    const messageHeight = visibleMessages.reduce((total, _, index) => {
+      return total + (chatMessageRefs.current.get(firstVisibleMessage + index)?.offsetHeight ?? 0);
+    }, 0);
+    const gapsHeight = Math.max(visibleMessages.length - 1, 0) * 12;
+    const verticalPadding = 40;
+
+    setMobileChatHeight(messageHeight + gapsHeight + verticalPadding);
+  }, [msgs]);
 
   const persistResult = async (reason: "tempo" | "diagnostico") => {
     if (savingRef.current || result) return;
@@ -323,7 +342,7 @@ export default function CasePage() {
 
         <div className="grid lg:grid-cols-3 gap-5">
           {/* Chat */}
-          <div className="lg:col-span-2 card-pop p-0 overflow-hidden flex flex-col h-[640px]">
+          <div className="lg:col-span-2 card-pop p-0 overflow-hidden flex flex-col lg:h-[640px]">
             <div className="px-5 py-3 border-b-2 border-border flex items-center gap-3 bg-muted/40">
               <div className="h-9 w-9 rounded-full bg-info grid place-items-center text-info-foreground font-extrabold">
                 P
@@ -343,9 +362,24 @@ export default function CasePage() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+            <div
+              ref={chatMessagesRef}
+              className="max-lg:max-h-[var(--mobile-chat-height)] overflow-y-auto p-5 space-y-3 lg:max-h-none lg:flex-1"
+              style={
+                mobileChatHeight
+                  ? ({ "--mobile-chat-height": `${mobileChatHeight}px` } as CSSProperties)
+                  : undefined
+              }
+            >
               {msgs.map((m, i) => (
-                <div key={i} className={`flex gap-2 ${m.who === "you" ? "justify-end" : ""}`}>
+                <div
+                  key={i}
+                  ref={(element) => {
+                    if (element) chatMessageRefs.current.set(i, element);
+                    else chatMessageRefs.current.delete(i);
+                  }}
+                  className={`flex gap-2 ${m.who === "you" ? "justify-end" : ""}`}
+                >
                   {m.who === "patient" && (
                     <div className="h-8 w-8 rounded-full bg-info grid place-items-center text-xs text-info-foreground font-extrabold">
                       P
@@ -368,7 +402,6 @@ export default function CasePage() {
                   </div>
                 </div>
               )}
-              <div ref={chatEndRef} />
             </div>
 
             <div className="border-t-2 border-border bg-card p-3">

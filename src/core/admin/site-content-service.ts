@@ -49,7 +49,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   featuresTitle: "Treine diagnósticos clínicos com IA",
   featuresDescription: "Cada caso é uma missão. Cada acerto, um passo a mais rumo à residência.",
   gamificationTitle: "Estude porque você quer.",
-  gamificationDescription: "XP, níveis, streaks diários e conquistas por especialidade. A meta clínica vira hábito sem você perceber.",
+  gamificationDescription: "XP, níveis, sequências diárias e conquistas por especialidade. A meta clínica vira hábito sem você perceber.",
   communityTitle: "Compita com sua turma.",
   communityDescription: "Ranking por universidade, especialidade e ligas semanais. Ninguém quer perder o topo da turma.",
   testimonialsTitle: "O que dizem os estudantes",

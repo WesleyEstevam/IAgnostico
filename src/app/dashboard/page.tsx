@@ -23,7 +23,7 @@ export default async function Dashboard() {
       <main className="mx-auto max-w-7xl px-4 sm:px-6 py-8">
         {/* Top stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 stagger">
-          <Stat tone="streak" icon={<Image src="/dashboard-streak-3d.png" alt="" width={38} height={38} className="dashboard-icon-streak h-[38px] w-[38px] object-contain" />} label="Streak" value={`${stats.streak} ${stats.streak === 1 ? "dia" : "dias"}`} />
+          <Stat tone="streak" icon={<Image src="/dashboard-streak-3d.png" alt="" width={38} height={38} className="dashboard-icon-streak h-[38px] w-[38px] object-contain" />} label="Sequência" value={`${stats.streak} ${stats.streak === 1 ? "dia" : "dias"}`} />
           <Stat tone="xp" icon={<Image src="/dashboard-xp-3d.png" alt="" width={38} height={38} className="dashboard-icon-xp h-[38px] w-[38px] object-contain" />} label="XP total" value={number.format(stats.xp)} />
           <Stat icon={<Image src="/dashboard-accuracy-3d.png" alt="" width={38} height={38} className="dashboard-icon-accuracy h-[38px] w-[38px] object-contain" />} label="Acerto médio" value={`${stats.averageAccuracy}%`} />
         </div>
