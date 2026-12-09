@@ -5,10 +5,27 @@ import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
 import { getPublicSupportSettings } from "@/core/admin/support-settings-service";
 import { SupportRequestForm } from "./support-request-form";
 import { getApplicationSettings } from "@/core/admin/application-settings-service";
+import type { Metadata } from "next";
+import { absoluteUrl } from "@/core/seo/site-url";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Ajuda e suporte",
   description: "Abra uma solicitação de atendimento para a equipe IAgnóstico.",
+  alternates: { canonical: absoluteUrl("/ajuda") },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: absoluteUrl("/ajuda"),
+    title: "Ajuda e suporte — IAgnóstico",
+    description: "Abra uma solicitação de atendimento para a equipe IAgnóstico.",
+    images: [{ url: absoluteUrl("/opengraph-image"), width: 1200, height: 630, alt: "IAgnóstico — ajuda e suporte" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Ajuda e suporte — IAgnóstico",
+    description: "Abra uma solicitação de atendimento para a equipe IAgnóstico.",
+    images: [absoluteUrl("/opengraph-image")],
+  },
 };
 export default async function HelpPage() {
   const [user, settings, applicationSettings] = await Promise.all([

@@ -7,6 +7,9 @@ import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { getCheckoutPlan, getResumableCheckout } from "@/core/payments/billing-service";
 import type { BillingCycle } from "@/core/payments/payment-gateway";
 import { CheckoutForm } from "./checkout-form";
+import { noIndexMetadata } from "@/core/seo/no-index";
+
+export const metadata = noIndexMetadata;
 
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentFirebaseUser(); if (!user) redirect("/login?next=/checkout");

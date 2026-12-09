@@ -1,0 +1,13 @@
+# IAgnóstico
+
+> IAgnóstico é uma plataforma brasileira de treinamento de raciocínio clínico para estudantes de medicina, com casos clínicos, pacientes simulados por IA, exames e feedback.
+
+Base URL: https://iagnostico.com.br/
+
+O conteúdo público descreve a plataforma e seus canais de suporte. Casos clínicos, dados de jogadores, pagamentos e áreas administrativas exigem autenticação e não fazem parte deste arquivo.
+
+## Páginas públicas
+
+- [Página inicial](https://iagnostico.com.br/): Visão geral do treinamento de raciocínio clínico, recursos e planos disponíveis.
+- [Ajuda e suporte](https://iagnostico.com.br/ajuda): Canal para enviar uma solicitação à equipe IAgnóstico.
+

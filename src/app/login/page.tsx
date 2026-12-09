@@ -4,6 +4,9 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { LoginActions } from "./login-actions";
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
+import { noIndexMetadata } from "@/core/seo/no-index";
+
+export const metadata = noIndexMetadata;
 
 export default async function LoginPage() {
   const user = await getCurrentFirebaseUser();

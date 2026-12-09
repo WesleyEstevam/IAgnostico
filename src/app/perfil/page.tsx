@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
+import { noIndexMetadata } from "@/core/seo/no-index";
+
+export const metadata = noIndexMetadata;
 import { ProfileForm } from "@/presentation/components/profile/profile-form";
 import { Navbar } from "@/presentation/components/shared/navbar";
 import { isFavoriteSpecialtyId, isProfileAvatarId } from "@/shared/constants/profile";

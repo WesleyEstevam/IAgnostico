@@ -1,6 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PasswordResetForm } from "./password-reset-form";
+import { noIndexMetadata } from "@/core/seo/no-index";
+
+export const metadata = noIndexMetadata;
 
 export default function PasswordResetPage() {
   return <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-gradient-to-br from-primary via-[#52bd03] to-[#347c00] px-5 py-16 sm:px-8">

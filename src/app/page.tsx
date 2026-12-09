@@ -19,7 +19,10 @@ const nunitoSans = Nunito_Sans({ subsets: ["latin", "latin-ext"], display: "swap
 
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getSiteContent();
-  const socialImage = new URL(content.socialImageUrl, content.canonicalUrl).toString();
+  const socialImagePath = content.socialImageUrl === "/iagnostico-logo-green-transparente.png"
+    ? "/opengraph-image"
+    : content.socialImageUrl;
+  const socialImage = new URL(socialImagePath, content.canonicalUrl).toString();
   const logo = new URL(content.logoSquareUrl, content.canonicalUrl).toString();
   return { title: { absolute: content.seoTitle }, description: content.seoDescription, keywords: content.seoKeywords, alternates: { canonical: content.canonicalUrl }, robots: { index: content.allowIndexing, follow: content.allowIndexing }, icons: { icon: logo, apple: logo }, openGraph: { type: "website", locale: "pt_BR", url: content.canonicalUrl, siteName: "IAgnóstico", title: content.seoTitle, description: content.seoDescription, images: [{ url: socialImage, width: 1200, height: 630, alt: content.seoTitle }] }, twitter: { card: "summary_large_image", title: content.seoTitle, description: content.seoDescription, images: [socialImage] } };
 }
@@ -27,7 +30,41 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Landing() {
   const [user, plans, content, settings] = await Promise.all([getCurrentFirebaseUser(), getPublicPlans(), getSiteContent(), getApplicationSettings()]);
   const ctaHref = user ? "/dashboard" : "/login";
-  const organizationSchema = { "@context": "https://schema.org", "@type": "Organization", name: settings.productName, legalName: settings.legalName, email: settings.supportEmail, url: content.canonicalUrl, logo: new URL(content.logoSquareUrl, content.canonicalUrl).toString() };
+  const canonicalUrl = new URL(content.canonicalUrl).origin;
+  const socialProfiles = [settings.instagramUrl, settings.linkedinUrl, settings.youtubeUrl].filter(Boolean);
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${canonicalUrl}/#organization`,
+        name: settings.productName,
+        legalName: settings.legalName,
+        email: settings.supportEmail,
+        url: canonicalUrl,
+        logo: new URL(content.logoSquareUrl, canonicalUrl).toString(),
+        ...(socialProfiles.length ? { sameAs: socialProfiles } : {}),
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${canonicalUrl}/#website`,
+        name: settings.productName,
+        url: canonicalUrl,
+        inLanguage: "pt-BR",
+        publisher: { "@id": `${canonicalUrl}/#organization` },
+      },
+      {
+        "@type": "WebPage",
+        "@id": `${canonicalUrl}/#webpage`,
+        url: canonicalUrl,
+        name: content.seoTitle,
+        description: content.seoDescription,
+        inLanguage: "pt-BR",
+        isPartOf: { "@id": `${canonicalUrl}/#website` },
+        about: { "@id": `${canonicalUrl}/#organization` },
+      },
+    ],
+  };
   const socialLinks = [
     { label: "Instagram", href: settings.instagramUrl, icon: Instagram },
     { label: "LinkedIn", href: settings.linkedinUrl, icon: Linkedin },
@@ -36,7 +73,7 @@ export default async function Landing() {
 
   return (
     <div className={`${styles.landing} ${nunitoTitle.variable} ${nunitoSans.variable} min-h-screen bg-background`}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <HelpButton floating />
       <PendingPaymentBanner />
       {/* HERO */}

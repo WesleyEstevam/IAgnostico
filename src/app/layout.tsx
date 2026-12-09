@@ -2,15 +2,21 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Megaphone } from "lucide-react";
 import { getApplicationSettings } from "@/core/admin/application-settings-service";
+import { siteUrl } from "@/core/seo/site-url";
 import { MicrosoftClarity } from "@/presentation/components/analytics/microsoft-clarity";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: "IAgnóstico",
     template: "%s — IAgnóstico",
   },
   description: "Plataforma gamificada de casos clínicos com IA para estudantes de medicina.",
+  applicationName: "IAgnóstico",
+  category: "Educação",
+  creator: "IAgnóstico",
+  publisher: "IAgnóstico",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

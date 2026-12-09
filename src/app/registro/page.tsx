@@ -6,6 +6,9 @@ import { RegisterForm } from "./register-form";
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
 import { getApplicationSettings } from "@/core/admin/application-settings-service";
 import { getPlanShiftLimits } from "@/core/admin/plan-admin-service";
+import { noIndexMetadata } from "@/core/seo/no-index";
+
+export const metadata = noIndexMetadata;
 
 export default async function RegisterPage() {
   const [user, settings, limits] = await Promise.all([

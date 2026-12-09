@@ -36,7 +36,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   seoDescription: "Treine raciocínio clínico com pacientes simulados por IA, exames, diagnósticos e feedback para estudantes de medicina.",
   seoKeywords: ["casos clínicos", "medicina", "raciocínio clínico", "inteligência artificial", "estudantes de medicina"],
   canonicalUrl: "https://iagnostico.com.br",
-  socialImageUrl: "/iagnostico-logo-green-transparente.png",
+  socialImageUrl: "/opengraph-image",
   logoSquareUrl: "/icon.png",
   allowIndexing: true,
   heroTitle: "Treine raciocínio clínico",

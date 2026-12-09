@@ -2,6 +2,9 @@ import { ShieldX } from "lucide-react";
 import { getCurrentStaff } from "@/core/admin/admin-service";
 import { AdminShell } from "@/presentation/components/admin/admin-shell";
 import { AdminAccessDeniedActions } from "@/presentation/components/admin/admin-access-denied-actions";
+import { noIndexMetadata } from "@/core/seo/no-index";
+
+export const metadata = noIndexMetadata;
 
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const staff = await getCurrentStaff();

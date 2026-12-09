@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { CreditCard, ReceiptText } from "lucide-react";
 import { Navbar } from "@/presentation/components/shared/navbar";
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
+import { noIndexMetadata } from "@/core/seo/no-index";
+
+export const metadata = noIndexMetadata;
 import { getPlayerBilling } from "@/core/payments/billing-service";
 import { getPublicPlans } from "@/core/admin/plan-admin-service";
 import { CancelSubscription } from "./cancel-subscription";
