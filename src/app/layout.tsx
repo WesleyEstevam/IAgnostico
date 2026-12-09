@@ -17,6 +17,10 @@ export const metadata: Metadata = {
   category: "Educação",
   creator: "IAgnóstico",
   publisher: "IAgnóstico",
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
+  },
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

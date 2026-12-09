@@ -14,6 +14,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       { url: absoluteUrl("/") },
       { url: absoluteUrl("/ajuda") },
+      { url: absoluteUrl("/simulador-de-casos-clinicos") },
+      { url: absoluteUrl("/diagnostico-com-ia") },
     ];
   } catch {
     return [];
