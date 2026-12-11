@@ -527,6 +527,36 @@ export function AIUsagePanel() {
         </div>
       )}
       {data && !error && !loading && (
+        <section
+          aria-label="Resumo de créditos disponíveis"
+          className="card-pop border-primary/35 bg-primary/5 p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
+                <Coins size={22} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-primary">
+                  Créditos disponíveis
+                </p>
+                <p className="mt-1 text-3xl font-black">
+                  {money(data.global.credit.availableAfterReservationsUsd, "USD")}
+                </p>
+              </div>
+            </div>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              {data.global.credit.availableAfterReservationsUsd === null
+                ? "Saldo indisponível até que uma recarga seja registrada ou a conciliação dos créditos seja concluída."
+                : `Saldo estimado após reservas de ${money(data.global.credit.reservedUsd, "USD")}.`}{" "}
+              Estado: {data.global.credit.status}. Última conciliação: {data.global.lastReconciledAt
+                ? new Date(data.global.lastReconciledAt).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" })
+                : "N/D"}.
+            </p>
+          </div>
+        </section>
+      )}
+      {data && !error && !loading && (
         <>
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -566,12 +596,7 @@ export function AIUsagePanel() {
               Saldo, gasto de hoje/mês, projeção e G04 não mudam com filtros de jogador, plano ou
               especialidade. Saldo estimado pelo livro de créditos; não é o saldo oficial da OpenAI.
             </p>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Metric
-                label="Créditos disponíveis"
-                value={money(data.global.credit.availableAfterReservationsUsd, "USD")}
-                note={`Após reservas de ${money(data.global.credit.reservedUsd, "USD")}. Origem: lançamentos e conciliação. Estado: ${data.global.credit.status}. Última conciliação: ${data.global.lastReconciledAt ? new Date(data.global.lastReconciledAt).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" }) : "N/D"}.`}
-              />
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <Metric
                 label="Gasto hoje"
                 value={money(data.global.today.totalUsd)}
