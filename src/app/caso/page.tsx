@@ -29,7 +29,13 @@ type ClinicalCase = {
   patient: { name: string; age: number; avatar: string };
   initialMessages: Msg[];
   fallbackReply: string;
-  exams: Array<{ name: string; result: string; highlighted?: boolean }>;
+  exams: Array<{
+    id: string;
+    name: string;
+    category: string;
+    result: string;
+    state: "normal" | "alterado" | "inespecifico";
+  }>;
   durationSeconds: number;
   remainingSeconds: number;
   maxXp: number;
@@ -43,6 +49,8 @@ export default function CasePage() {
   const [loadError, setLoadError] = useState<string>();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [revealedExams, setRevealedExams] = useState<Set<string>>(() => new Set());
+  const [examSearch, setExamSearch] = useState("");
+  const [examCategory, setExamCategory] = useState("Todos");
   const [input, setInput] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
   const [chatError, setChatError] = useState<string>();
@@ -64,6 +72,22 @@ export default function CasePage() {
   const chatMessageRefs = useRef(new Map<number, HTMLDivElement>());
   const { playing, start, stop, toggle } = useEmergencyAmbience();
   const { play: playChatBubble, unlock: unlockChatBubble } = useChatBubbleSound();
+  const examCategories = clinicalCase
+    ? ["Todos", ...new Set(clinicalCase.exams.map((exam) => exam.category))]
+    : ["Todos"];
+  const normalizedExamSearch = examSearch
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const filteredExams = clinicalCase?.exams.filter((exam) => {
+    const searchable = `${exam.name} ${exam.category}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    return (examCategory === "Todos" || exam.category === examCategory) &&
+      (!normalizedExamSearch || searchable.includes(normalizedExamSearch));
+  }) ?? [];
 
   useEffect(() => {
     const gameId = new URLSearchParams(window.location.search).get("partida");
@@ -455,30 +479,79 @@ export default function CasePage() {
           </div>
 
           {/* Right column */}
-          <div className="space-y-5">
+          <div className="space-y-5 lg:sticky lg:top-20 lg:h-[640px] lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             {/* Exams */}
             <div className="card-pop p-5">
-              <h3 className="font-extrabold mb-3 flex items-center gap-2">🧪 Solicitar exames</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {clinicalCase.exams.map((exam) => (
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="flex items-center gap-2 font-extrabold">🧪 Solicitar exames</h3>
+                </div>
+                <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[10px] font-extrabold text-muted-foreground">
+                  {clinicalCase.exams.length} opções
+                </span>
+              </div>
+              <div className="space-y-2 border-y border-border py-3">
+                <label className="sr-only" htmlFor="exam-search">Pesquisar exame</label>
+                <input
+                  id="exam-search"
+                  type="search"
+                  value={examSearch}
+                  onChange={(event) => setExamSearch(event.target.value)}
+                  placeholder="Pesquisar exame..."
+                  className="w-full rounded-xl border-2 border-border bg-muted/30 px-3 py-2 text-xs font-bold outline-none focus:border-primary"
+                />
+                <label className="sr-only" htmlFor="exam-category">Categoria de exame</label>
+                <select
+                  id="exam-category"
+                  value={examCategory}
+                  onChange={(event) => setExamCategory(event.target.value)}
+                  className="w-full rounded-xl border-2 border-border bg-background px-3 py-2 text-xs font-bold outline-none focus:border-primary"
+                >
+                  {examCategories.map((category) => <option key={category}>{category}</option>)}
+                </select>
+              </div>
+              <div className="mt-3 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
+                {filteredExams.map((exam) => (
                   <button
-                    key={exam.name}
+                    key={exam.id}
                     type="button"
-                    onClick={() => setRevealedExams((current) => new Set(current).add(exam.name))}
-                    className="relative rounded-xl border-2 border-border bg-card px-3 py-2.5 text-xs font-extrabold transition-colors hover:border-primary hover:bg-accent"
+                    onClick={() => setRevealedExams((current) => new Set(current).add(exam.id))}
+                    className={`relative rounded-xl border-2 px-3 py-2.5 text-left text-xs font-extrabold transition-colors ${
+                      revealedExams.has(exam.id)
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-card hover:border-primary hover:bg-accent"
+                    }`}
                   >
-                    {exam.name}
+                    <span className="block">{exam.name}</span>
+                    <span className="mt-1 block text-[10px] font-bold text-muted-foreground">{exam.category}</span>
                   </button>
                 ))}
+                {filteredExams.length === 0 && (
+                  <p className="col-span-2 rounded-xl bg-muted p-3 text-center text-xs font-bold text-muted-foreground">
+                    Nenhum exame encontrado para a pesquisa.
+                  </p>
+                )}
               </div>
               {revealedExams.size > 0 && (
                 <div className="mt-3 space-y-2 border-t border-border pt-3">
                   {clinicalCase.exams
-                    .filter((exam) => revealedExams.has(exam.name))
+                    .filter((exam) => revealedExams.has(exam.id))
                     .map((exam) => (
-                      <p key={exam.name} className="rounded-xl bg-muted p-3 text-xs font-bold">
-                        <span className="text-info">{exam.name}:</span> {exam.result}
-                      </p>
+                      <article key={exam.id} className="rounded-xl bg-muted p-3 text-xs font-bold">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-info">{exam.name}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] ${
+                            exam.state === "alterado"
+                              ? "bg-destructive/10 text-destructive"
+                              : exam.state === "inespecifico"
+                                ? "bg-xp/15 text-xp-foreground"
+                                : "bg-primary/10 text-primary"
+                          }`}>
+                            {exam.state === "alterado" ? "Alterado" : exam.state === "inespecifico" ? "Inespecífico" : "Sem alterações"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-muted-foreground">{exam.result}</p>
+                      </article>
                     ))}
                 </div>
               )}

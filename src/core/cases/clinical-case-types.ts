@@ -26,11 +26,12 @@ export type ClinicalCaseDocument = {
   sourceRefs: string[];
 };
 
-export type PublicClinicalCase = Omit<ClinicalCaseDocument, "diagnosis" | "diagnosisAliases" | "partialDiagnosisAliases" | "feedback" | "status" | "schemaVersion"> & {
+export type PublicClinicalCase = Omit<ClinicalCaseDocument, "diagnosis" | "diagnosisAliases" | "partialDiagnosisAliases" | "feedback" | "status" | "schemaVersion" | "exams"> & {
   id: string;
   specialtyLabel: string;
   requestedSpecialty: CaseSpecialty | "aleatorio";
   remainingSeconds: number;
   chatMessages: Array<{ who: "patient" | "you"; text: string }>;
   remainingChatMessages: number;
+  exams: import("./exam-catalog").PublicExam[];
 };

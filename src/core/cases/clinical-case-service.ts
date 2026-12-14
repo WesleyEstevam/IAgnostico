@@ -3,6 +3,7 @@ import "server-only";
 import { Timestamp } from "firebase-admin/firestore";
 import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { hasActiveProAccess } from "@/core/payments/billing-service";
+import { buildPublicExamMenu } from "./exam-catalog";
 import { FREE_PATIENT_CHAT_MESSAGES, PRO_CASE_SPECIALTIES, PRO_PATIENT_CHAT_MESSAGES, type CaseDifficulty, type CaseSpecialty, type ClinicalCaseDocument, type PublicClinicalCase } from "./clinical-case-types";
 
 const specialtyLabels: Record<CaseSpecialty, string> = {
@@ -111,7 +112,7 @@ export async function getPublicGameCase(uid: string, gameId: string): Promise<Pu
       .filter((message) => message.who === "patient")
       .slice(0, 1),
     fallbackReply: clinicalCase.fallbackReply,
-    exams: clinicalCase.exams,
+    exams: buildPublicExamMenu(clinicalCase.exams),
     durationSeconds: clinicalCase.durationSeconds,
     maxXp: clinicalCase.maxXp,
     sourceRefs: clinicalCase.sourceRefs.filter((source) => /^https?:\/\//i.test(source)),
