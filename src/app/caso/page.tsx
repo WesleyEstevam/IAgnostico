@@ -55,6 +55,19 @@ type ClinicalCase = {
   remainingChatMessages: number;
 };
 
+function supportsEmergencyAmbience(setting?: string) {
+  const normalizedSetting = (setting ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  return (
+    /\bemergencia\b/.test(normalizedSetting) ||
+    /\buti\b/.test(normalizedSetting) ||
+    normalizedSetting.includes("unidade de terapia intensiva")
+  );
+}
+
 export default function CasePage() {
   const [clinicalCase, setClinicalCase] = useState<ClinicalCase>();
   const [loadError, setLoadError] = useState<string>();
@@ -86,6 +99,7 @@ export default function CasePage() {
   const chatMessageRefs = useRef(new Map<number, HTMLDivElement>());
   const { playing, start, stop, toggle } = useEmergencyAmbience();
   const { play: playChatBubble, unlock: unlockChatBubble } = useChatBubbleSound();
+  const isCriticalCareCase = supportsEmergencyAmbience(clinicalCase?.setting);
   const examCategories = clinicalCase
     ? ["Todos", ...new Set(clinicalCase.exams.map((exam) => exam.category))]
     : ["Todos"];
@@ -229,7 +243,10 @@ export default function CasePage() {
 
   // Navegadores exigem um gesto do usuário para liberar áudio
   useEffect(() => {
-    if (finishedReason || !clinicalCase) return;
+    if (finishedReason || !isCriticalCareCase) {
+      stop();
+      return;
+    }
 
     const kick = () => start();
     window.addEventListener("pointerdown", kick, { once: true });
@@ -238,7 +255,7 @@ export default function CasePage() {
       window.removeEventListener("pointerdown", kick);
       window.removeEventListener("keydown", kick);
     };
-  }, [clinicalCase, finishedReason, start]);
+  }, [finishedReason, isCriticalCareCase, start, stop]);
 
   useEffect(() => {
     if (finishedReason || !clinicalCase) return;
@@ -376,15 +393,17 @@ export default function CasePage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggle}
-                aria-label={playing ? "Desligar trilha sonora" : "Ligar trilha sonora"}
-                title={playing ? "Trilha de emergência: ligada" : "Trilha de emergência: desligada"}
-                className="rounded-full border-2 border-border bg-card px-3 py-1.5 text-xs font-extrabold hover:border-primary transition-colors"
-              >
-                {playing ? "🔊 Trilha ON" : "🔇 Trilha OFF"}
-              </button>
+              {isCriticalCareCase && (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  aria-label={playing ? "Desligar trilha sonora" : "Ligar trilha sonora"}
+                  title={playing ? "Trilha de emergência: ligada" : "Trilha de emergência: desligada"}
+                  className="rounded-full border-2 border-border bg-card px-3 py-1.5 text-xs font-extrabold hover:border-primary transition-colors"
+                >
+                  {playing ? "🔊 Trilha ON" : "🔇 Trilha OFF"}
+                </button>
+              )}
               <div
                 className={`rounded-full px-3 py-1.5 text-xs font-extrabold tabular-nums ${
                   secondsRemaining <= 60
