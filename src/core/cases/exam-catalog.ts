@@ -1,3 +1,5 @@
+import type { ClinicalExamVisual, ClinicalExamVisualKind } from "./clinical-case-types";
+
 export type ExamCategory =
   | "Laboratório"
   | "Cardiovascular e respiratório"
@@ -24,6 +26,18 @@ export type CaseExamResult = {
 export type PublicExam = Pick<ExamCatalogItem, "id" | "name" | "category"> & {
   result: string;
   state: ExamResultState;
+  visual?: PublicExamVisual;
+};
+
+export type PublicExamVisual = {
+  kind: ClinicalExamVisualKind;
+  imageUrl: string;
+  thumbnailUrl?: string;
+  alt: string;
+  sourceName: string;
+  sourceUrl: string;
+  licenseName: string;
+  licenseUrl: string;
 };
 
 export const EXAM_CATALOG: readonly ExamCatalogItem[] = [
@@ -48,6 +62,7 @@ export const EXAM_CATALOG: readonly ExamCatalogItem[] = [
   { id: "rx-torax", name: "Radiografia de tórax", category: "Imagem", aliases: ["radiografia de tórax", "raio x de tórax"], normalResult: "Sem alterações cardiopulmonares agudas." },
   { id: "tc-torax", name: "Tomografia de tórax", category: "Imagem", aliases: ["tc de tórax", "tomografia de tórax"], normalResult: "Sem achados agudos relevantes." },
   { id: "tc-cranio", name: "Tomografia de crânio", category: "Imagem", aliases: ["tc de crânio", "tomografia de crânio", "tc de cranio"], normalResult: "Sem achados agudos relevantes." },
+  { id: "rm-cranio", name: "Ressonância magnética de crânio", category: "Imagem", aliases: ["rm de crânio", "ressonância de crânio", "ressonancia de cranio"], normalResult: "Sem achados relevantes para o contexto clínico." },
   { id: "us-abdome", name: "Ultrassom de abdome", category: "Imagem", aliases: ["ultrassom de abdome", "ultrassonografia abdominal"], normalResult: "Sem achados relevantes para o quadro." },
   { id: "us-transvaginal", name: "Ultrassom transvaginal", category: "Imagem", aliases: ["ultrassom transvaginal"], normalResult: "Sem achados relevantes para o quadro." },
   { id: "doppler", name: "Doppler vascular", category: "Imagem", aliases: ["doppler", "doppler venoso"], normalResult: "Sem trombose ou obstrução relevante." },
@@ -69,7 +84,7 @@ function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
-function resolveCatalogId(name: string) {
+export function resolveExamCatalogId(name: string) {
   const normalized = normalize(name);
   const exact = EXAM_CATALOG.find((exam) =>
     [exam.name, ...(exam.aliases ?? [])].some((alias) => normalize(alias) === normalized),
@@ -82,6 +97,7 @@ function resolveCatalogId(name: string) {
   if (/radiografia.*torax/.test(normalized)) return "rx-torax";
   if (/tc.*torax|tomografia.*torax/.test(normalized)) return "tc-torax";
   if (/tc.*cranio|tomografia.*cranio/.test(normalized)) return "tc-cranio";
+  if (/rm.*cranio|ressonancia.*cranio/.test(normalized)) return "rm-cranio";
   if (/ultrassom.*transvaginal/.test(normalized)) return "us-transvaginal";
   if (/ultrassom.*partes moles/.test(normalized)) return "us-partes-moles";
   if (/ultrassom|ultrassonografia/.test(normalized)) return "us-abdome";
@@ -111,19 +127,53 @@ function stateFor(exam: CaseExamResult): ExamResultState {
     : "alterado";
 }
 
-export function buildPublicExamMenu(caseExams: readonly CaseExamResult[]): PublicExam[] {
+function isApprovedVisual(visual: ClinicalExamVisual): visual is ClinicalExamVisual & { medicalReviewStatus: "approved" } {
+  try {
+    const isAllowedUrl = (value: string) => new URL(value).protocol === "https:";
+    return visual.deidentified === true &&
+      visual.medicalReviewStatus === "approved" &&
+      isAllowedUrl(visual.imageUrl) &&
+      isAllowedUrl(visual.sourceUrl) &&
+      isAllowedUrl(visual.licenseUrl) &&
+      Boolean(visual.sourceName.trim()) &&
+      Boolean(visual.licenseName.trim()) &&
+      Boolean(visual.reviewedBy?.trim()) &&
+      Boolean(visual.reviewedAt);
+  } catch {
+    return false;
+  }
+}
+
+function toPublicVisual(visual: ClinicalExamVisual): PublicExamVisual {
+  return {
+    kind: visual.kind,
+    imageUrl: visual.imageUrl,
+    thumbnailUrl: visual.thumbnailUrl,
+    alt: visual.alt?.trim() || `Imagem de ${visual.kind} do caso clínico`,
+    sourceName: visual.sourceName,
+    sourceUrl: visual.sourceUrl,
+    licenseName: visual.licenseName,
+    licenseUrl: visual.licenseUrl,
+  };
+}
+
+export function buildPublicExamMenu(caseExams: readonly CaseExamResult[], examVisuals: readonly ClinicalExamVisual[] = []): PublicExam[] {
   const resultsById = new Map<string, CaseExamResult[]>();
   for (const exam of caseExams) {
-    const id = resolveCatalogId(exam.name);
+    const id = resolveExamCatalogId(exam.name);
     const entries = resultsById.get(id) ?? [];
     entries.push(exam);
     resultsById.set(id, entries);
   }
 
+  const approvedVisualsByExamId = new Map(
+    examVisuals.filter(isApprovedVisual).map((visual) => [visual.examId, toPublicVisual(visual)]),
+  );
+
   return EXAM_CATALOG.map((exam) => {
     const caseResults = resultsById.get(exam.id);
     if (!caseResults?.length) {
-      return { id: exam.id, name: exam.name, category: exam.category, result: exam.normalResult, state: "normal" };
+      return { id: exam.id, name: exam.name, category: exam.category, result: exam.normalResult, state: "normal", visual: approvedVisualsByExamId.get(exam.id) };
     }
     const states = caseResults.map(stateFor);
     const state = states.includes("alterado")
@@ -137,6 +187,7 @@ export function buildPublicExamMenu(caseExams: readonly CaseExamResult[]): Publi
       category: exam.category,
       result: caseResults.map((item) => item.result).join(" · "),
       state,
+      visual: approvedVisualsByExamId.get(exam.id),
     };
   });
 }

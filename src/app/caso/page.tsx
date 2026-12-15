@@ -10,6 +10,16 @@ import { useChatBubbleSound } from "@/presentation/hooks/use-chat-bubble-sound";
 import { refreshAuthSession } from "@/presentation/auth/auth-store";
 
 type Msg = { who: "patient" | "you"; text: string };
+type ExamVisual = {
+  kind: "ecg" | "radiografia" | "tomografia" | "ressonancia" | "ultrassonografia";
+  imageUrl: string;
+  thumbnailUrl?: string;
+  alt: string;
+  sourceName: string;
+  sourceUrl: string;
+  licenseName: string;
+  licenseUrl: string;
+};
 type CaseResult = {
   reason: "tempo" | "diagnostico";
   evaluation: "correct" | "partial" | "incorrect" | "unavailable";
@@ -35,6 +45,7 @@ type ClinicalCase = {
     category: string;
     result: string;
     state: "normal" | "alterado" | "inespecifico";
+    visual?: ExamVisual;
   }>;
   durationSeconds: number;
   remainingSeconds: number;
@@ -51,6 +62,9 @@ export default function CasePage() {
   const [revealedExams, setRevealedExams] = useState<Set<string>>(() => new Set());
   const [examSearch, setExamSearch] = useState("");
   const [examCategory, setExamCategory] = useState("Todos");
+  const [selectedExamVisual, setSelectedExamVisual] = useState<(ExamVisual & { examName: string })>();
+  const [visualZoom, setVisualZoom] = useState(1);
+  const visualDialogRef = useRef<HTMLElement>(null);
   const [input, setInput] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
   const [chatError, setChatError] = useState<string>();
@@ -88,6 +102,31 @@ export default function CasePage() {
     return (examCategory === "Todos" || exam.category === examCategory) &&
       (!normalizedExamSearch || searchable.includes(normalizedExamSearch));
   }) ?? [];
+
+  useEffect(() => {
+    if (!selectedExamVisual) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedExamVisual(undefined);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selectedExamVisual]);
+
+  const openExamVisual = (exam: ClinicalCase["exams"][number]) => {
+    if (!exam.visual) return;
+    setVisualZoom(1);
+    setSelectedExamVisual({ ...exam.visual, examName: exam.name });
+  };
+
+  const toggleVisualFullscreen = async () => {
+    if (!visualDialogRef.current) return;
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    await visualDialogRef.current.requestFullscreen();
+  };
 
   useEffect(() => {
     const gameId = new URLSearchParams(window.location.search).get("partida");
@@ -550,7 +589,24 @@ export default function CasePage() {
                             {exam.state === "alterado" ? "Alterado" : exam.state === "inespecifico" ? "Inespecífico" : "Sem alterações"}
                           </span>
                         </div>
-                        <p className="mt-1 text-muted-foreground">{exam.result}</p>
+                        {exam.visual ? (
+                          <div className="mt-3 rounded-lg border border-border bg-card p-2">
+                            <button
+                              type="button"
+                              onClick={() => openExamVisual(exam)}
+                              className="group flex w-full items-center justify-between gap-2 rounded-lg bg-info/10 px-3 py-2 text-left text-info transition-colors hover:bg-info/20"
+                            >
+                              <span>🖼️ Interpretar imagem do exame</span>
+                              <span aria-hidden="true" className="text-base transition-transform group-hover:scale-110">↗</span>
+                            </button>
+                            <details className="mt-2 border-t border-border pt-2 text-muted-foreground">
+                              <summary className="cursor-pointer text-xs font-extrabold text-foreground">Ver laudo</summary>
+                              <p className="mt-2 leading-relaxed">{exam.result}</p>
+                            </details>
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-muted-foreground">{exam.result}</p>
+                        )}
                       </article>
                     ))}
                 </div>
@@ -600,6 +656,57 @@ export default function CasePage() {
           </div>
         </div>
       </main>
+
+      {selectedExamVisual && (
+        <div
+          className="fixed inset-0 z-[70] grid place-items-center bg-foreground/80 p-3 backdrop-blur-sm sm:p-6"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedExamVisual(undefined);
+          }}
+        >
+          <section
+            ref={visualDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exam-visual-title"
+            className="flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-card shadow-2xl"
+          >
+            <header className="flex items-center justify-between gap-3 border-b border-border p-3 sm:px-5">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">Exame visual</p>
+                <h2 id="exam-visual-title" className="text-sm font-extrabold sm:text-base">{selectedExamVisual.examName}</h2>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => setVisualZoom((zoom) => Math.max(0.75, Number((zoom - 0.25).toFixed(2))))} className="rounded-lg border border-border px-2.5 py-1.5 text-sm font-extrabold hover:bg-muted" aria-label="Diminuir zoom">−</button>
+                <button type="button" onClick={() => setVisualZoom(1)} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted" aria-label="Redefinir zoom">{Math.round(visualZoom * 100)}%</button>
+                <button type="button" onClick={() => setVisualZoom((zoom) => Math.min(3, Number((zoom + 0.25).toFixed(2))))} className="rounded-lg border border-border px-2.5 py-1.5 text-sm font-extrabold hover:bg-muted" aria-label="Aumentar zoom">+</button>
+                <button type="button" onClick={() => void toggleVisualFullscreen()} className="hidden rounded-lg border border-border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted sm:inline-block">Tela cheia</button>
+                <button type="button" onClick={() => setSelectedExamVisual(undefined)} className="rounded-lg px-2.5 py-1.5 text-lg font-extrabold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Fechar visualizador">×</button>
+              </div>
+            </header>
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-black p-4 sm:p-8">
+              {/* Imagens externas passam por validação de URL, licença, anonimização e revisão antes de chegarem a esta tela. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={selectedExamVisual.imageUrl}
+                alt={selectedExamVisual.alt}
+                className="max-h-full max-w-full origin-center select-none object-contain transition-transform duration-150"
+                style={{ transform: `scale(${visualZoom})` }}
+                draggable={false}
+              />
+            </div>
+            <footer className="border-t border-border bg-card p-3 text-[11px] font-semibold text-muted-foreground sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-5">
+              <p>Interprete a imagem antes de abrir o laudo do exame.</p>
+              <p className="mt-1 sm:mt-0">
+                Fonte: <a className="underline hover:text-foreground" href={selectedExamVisual.sourceUrl} target="_blank" rel="noreferrer">{selectedExamVisual.sourceName}</a>
+                {" · "}
+                <a className="underline hover:text-foreground" href={selectedExamVisual.licenseUrl} target="_blank" rel="noreferrer">{selectedExamVisual.licenseName}</a>
+              </p>
+            </footer>
+          </section>
+        </div>
+      )}
 
       {showExitConfirmation && !result && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/60 p-4 backdrop-blur-sm">

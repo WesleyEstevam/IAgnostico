@@ -112,7 +112,7 @@ export async function getPublicGameCase(uid: string, gameId: string): Promise<Pu
       .filter((message) => message.who === "patient")
       .slice(0, 1),
     fallbackReply: clinicalCase.fallbackReply,
-    exams: buildPublicExamMenu(clinicalCase.exams),
+    exams: buildPublicExamMenu(clinicalCase.exams, clinicalCase.examVisuals),
     durationSeconds: clinicalCase.durationSeconds,
     maxXp: clinicalCase.maxXp,
     sourceRefs: clinicalCase.sourceRefs.filter((source) => /^https?:\/\//i.test(source)),
