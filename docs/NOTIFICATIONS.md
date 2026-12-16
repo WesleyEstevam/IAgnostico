@@ -49,6 +49,7 @@ Os índices requeridos foram incluídos em `firestore.indexes.json` para `readAt
 - Confirmação de pagamento Asaas: notificação de pagamento confirmado, deduplicada pelo ID do pagamento.
 - Solicitação/agendamento de cancelamento: notificação de assinatura, deduplicada pela assinatura.
 - Comunicação manual administrativa: somente in-app e com auditoria.
+- Lembrete de sequência: rotina diária para jogadores com sequência real e 1, 3 ou 7 dias sem atividade de aprendizagem.
 
 ## Gatilhos preparados, porém não ativados
 
@@ -66,6 +67,7 @@ Nesta etapa não há tarefa agendada para exclusão física. A leitura omite not
 4. Confirme o contador do sino, leitura, remoção, filtros e bloqueio de URLs externas.
 5. Teste em 320px, 390px, 768px e desktop antes de publicar.
 6. Não habilite push ou e-mail sem consentimento, configuração de provedor e teste de múltiplos dispositivos.
+7. Mantenha `CRON_SECRET` preenchido na Vercel. O agendamento diário chama `/api/cron/streak-reminders` às 14h UTC e falha fechado sem esse segredo.
 
 ### Web Push / Firebase Cloud Messaging
 
