@@ -14,6 +14,7 @@ import { isAllowedRequestOrigin } from "@/shared/security/request-origin";
 import { buildUserSearchKeywords, normalizeUserSearch } from "@/core/admin/admin-user-service";
 import { getApplicationSettings } from "@/core/admin/application-settings-service";
 import { getPlanShiftLimits } from "@/core/admin/plan-admin-service";
+import { createWelcomeNotification } from "@/core/notifications/notification-service";
 
 const sessionSchema = z.object({
   idToken: z.string().min(1),
@@ -110,6 +111,14 @@ export async function POST(request: NextRequest) {
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
+
+    if (!existingUser.exists) {
+      try {
+        await createWelcomeNotification(decodedToken.uid, userRecord.displayName ?? "Jogador");
+      } catch (error) {
+        console.error("Falha não bloqueante ao criar notificação de boas-vindas", error);
+      }
+    }
 
     const sessionCookie = await adminAuth.createSessionCookie(idToken, {
       expiresIn: SESSION_DURATION_MS,

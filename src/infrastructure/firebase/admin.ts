@@ -4,6 +4,7 @@ import { cert, getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
+import { getMessaging } from "firebase-admin/messaging";
 import { getFirebaseAdminConfig } from "@/shared/config/firebase-env.server";
 
 function getFirebaseAdminApp() {
@@ -31,6 +32,10 @@ export function getFirebaseAdminFirestore() {
 
 export function getFirebaseAdminStorage() {
   return getStorage(getFirebaseAdminApp());
+}
+
+export function getFirebaseAdminMessaging() {
+  return getMessaging(getFirebaseAdminApp());
 }
 
 export async function getFirebaseAdminBucket() {

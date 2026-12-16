@@ -4,6 +4,7 @@ import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { getPublicPlans } from "@/core/admin/plan-admin-service";
 import { recordAsaasFinancialFacts, providerInstant, paymentServiceStart } from "@/core/finance/payment-facts";
 import { addMonthsClamped } from "@/core/finance/money";
+import { createNotification } from "@/core/notifications/notification-service";
 type JsonObject = Record<string, unknown>;
 const successfulPayments = new Set(["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"]);
 
@@ -64,6 +65,11 @@ export async function processPaymentEvent(event: string, payment?: JsonObject, e
       transaction.set(firestore.collection("users").doc(uid), { plan: "free", subscriptionStatus: "refunded", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     }
   });
+  if (successfulPayments.has(event) && subscription.testMode !== true) {
+    try {
+      await createNotification({ uid, eventType: "payment.confirmed", category: "billing", priority: "high", title: "Pagamento confirmado", description: "Seu pagamento foi validado e o acesso ao seu plano está ativo.", href: "/planos-cobrancas", deduplicationKey: `payment.confirmed:${payment.id}` });
+    } catch (error) { console.error("Falha não bloqueante ao notificar pagamento", error); }
+  }
 }
 
 export async function processPixAuthorization(event: string, authorization?: JsonObject) {

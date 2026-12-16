@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Logo } from "./logo";
 import { HelpButton } from "./help-button";
 import { PendingPaymentBanner } from "@/presentation/components/billing/pending-payment-banner";
+import { NotificationBell } from "@/presentation/components/notifications/notification-ui";
 import {
   getAuthSnapshot,
   getServerAuthSnapshot,
@@ -77,6 +78,7 @@ export function Navbar() {
         {isAuthenticated ? (
           <div className="flex items-center gap-2">
             <HelpButton />
+            <NotificationBell />
             <details className="group relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl border border-border bg-card px-1.5 py-1.5 transition-colors hover:bg-muted sm:px-2 [&::-webkit-details-marker]:hidden">
                 <span
@@ -127,6 +129,18 @@ export function Navbar() {
                   className="block rounded-xl px-3 py-2 text-xs font-extrabold text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   Minha evolução
+                </Link>
+                <Link
+                  href="/notificacoes"
+                  className="block rounded-xl px-3 py-2 text-xs font-extrabold text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  Notificações
+                </Link>
+                <Link
+                  href="/perfil/notificacoes"
+                  className="block rounded-xl px-3 py-2 text-xs font-extrabold text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  Preferências de notificações
                 </Link>
                 <Link href="/planos-cobrancas" className="block rounded-xl px-3 py-2 text-xs font-extrabold text-muted-foreground hover:bg-muted hover:text-foreground">Planos e cobranças</Link>
                 <Link

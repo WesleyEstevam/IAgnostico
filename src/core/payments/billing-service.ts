@@ -9,6 +9,7 @@ import { cancellationRequestSchema } from "./cancellation-validation";
 import { validateCoupon } from "./coupon-service";
 import type { BillingCycle, BillingIdentity, CardData, PaymentMethod } from "./payment-gateway";
 import { getAsaasCredentials } from "./payment-settings-service";
+import { createNotification } from "@/core/notifications/notification-service";
 
 export const CHECKOUT_DURATION_MS = 15 * 60_000;
 
@@ -133,12 +134,18 @@ export async function cancelPlayerSubscription(uid: string, mode: "period_end" |
     batch.set(userRef, { plan: "free", subscriptionStatus: "refund_requested", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     batch.set(payment.document.ref, { status: "REFUND_REQUESTED", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await batch.commit();
+    try {
+      await createNotification({ uid, eventType: "subscription.cancel_requested", category: "billing", priority: "high", title: "Cancelamento e reembolso solicitados", description: "Sua solicitação foi registrada e está em processamento.", href: "/planos-cobrancas", deduplicationKey: `subscription.refund:${subscriptionId}` });
+    } catch (error) { console.error("Falha não bloqueante ao notificar cancelamento", error); }
     return { message: "Cancelamento e reembolso solicitados." };
   }
   await gateway.cancelSubscription(data.providerSubscriptionId, method);
   const start = data.currentPeriodStart instanceof Timestamp ? data.currentPeriodStart.toDate() : new Date();
   const periodEnd = data.currentPeriodEnd instanceof Timestamp ? data.currentPeriodEnd.toDate() : addCycle(start, data.cycle === "annual" ? "annual" : "monthly");
   await subscriptionRef.set({ cancelAtPeriodEnd: true, status: "cancelling", cancellationReason, currentPeriodEnd: Timestamp.fromDate(periodEnd), cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  try {
+    await createNotification({ uid, eventType: "subscription.cancel_scheduled", category: "billing", priority: "high", title: "Cancelamento agendado", description: `Sua assinatura seguirá ativa até ${periodEnd.toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}.`, href: "/planos-cobrancas", deduplicationKey: `subscription.cancel:${subscriptionId}` });
+  } catch (error) { console.error("Falha não bloqueante ao notificar cancelamento", error); }
   return { message: `Sua assinatura permanecerá ativa até ${periodEnd.toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}.` };
 }
 

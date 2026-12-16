@@ -5,11 +5,11 @@ import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 
 export const STAFF_ROLES = ["superadmin", "admin", "support"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
-export type AdminPermission = "dashboard.read" | "users.read" | "users.manage" | "cases.manage" | "plans.manage" | "support.read" | "support.manage" | "settings.manage" | "audit.read" | "roles.manage" | "ai.usage.read" | "ai.usage.export" | "ai.settings.manage" | "ai.pricing.manage" | "ai.reconciliation.manage" | "finance.read" | "finance.manage";
+export type AdminPermission = "dashboard.read" | "users.read" | "users.manage" | "cases.manage" | "plans.manage" | "support.read" | "support.manage" | "settings.manage" | "audit.read" | "roles.manage" | "ai.usage.read" | "ai.usage.export" | "ai.settings.manage" | "ai.pricing.manage" | "ai.reconciliation.manage" | "finance.read" | "finance.manage" | "notifications.manage";
 
 const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
-  superadmin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read", "roles.manage", "ai.usage.read", "ai.usage.export", "ai.settings.manage", "ai.pricing.manage", "ai.reconciliation.manage", "finance.read", "finance.manage"],
-  admin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read", "ai.usage.read", "ai.usage.export", "finance.read"],
+  superadmin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read", "roles.manage", "ai.usage.read", "ai.usage.export", "ai.settings.manage", "ai.pricing.manage", "ai.reconciliation.manage", "finance.read", "finance.manage", "notifications.manage"],
+  admin: ["dashboard.read", "users.read", "users.manage", "cases.manage", "plans.manage", "support.read", "support.manage", "settings.manage", "audit.read", "ai.usage.read", "ai.usage.export", "finance.read", "notifications.manage"],
   support: ["dashboard.read", "users.read", "support.read", "support.manage"],
 };
 

@@ -8,6 +8,7 @@ import {
   type Auth,
 } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import { getMessaging, isSupported, type Messaging } from "firebase/messaging";
 import { getFirebaseClientConfig } from "@/shared/config/firebase-env";
 
 let authPersistencePromise: Promise<void> | undefined;
@@ -25,4 +26,9 @@ export async function getFirebaseAuth(): Promise<Auth> {
 
 export function getFirebaseFirestore() {
   return getFirestore(getFirebaseApp());
+}
+
+export async function getFirebaseMessaging(): Promise<Messaging | null> {
+  if (!(await isSupported())) return null;
+  return getMessaging(getFirebaseApp());
 }

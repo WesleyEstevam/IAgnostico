@@ -13,6 +13,23 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if owns(uid);
       allow write: if false;
+
+      // Documents are only created and mutated by trusted server APIs. The
+      // player may read only their own inbox and its aggregate counter.
+      match /notifications/{notificationId} {
+        allow read: if owns(uid);
+        allow write: if false;
+      }
+
+      match /notificationMeta/{documentId} {
+        allow read: if owns(uid);
+        allow write: if false;
+      }
+
+      match /notificationSettings/{documentId} {
+        allow read: if owns(uid);
+        allow write: if false;
+      }
     }
 
     match /playerProfiles/{uid} {
