@@ -7,7 +7,7 @@ export const maxDuration = 60;
 function isAuthorized(request: NextRequest) {
   const expected = process.env.CRON_SECRET;
   const received = request.headers.get("authorization");
-  if (!expected || !received) return false;
+  if (!expected || expected.length < 32 || !received) return false;
   const expectedValue = Buffer.from(`Bearer ${expected}`);
   const receivedValue = Buffer.from(received);
   return expectedValue.length === receivedValue.length && timingSafeEqual(expectedValue, receivedValue);
