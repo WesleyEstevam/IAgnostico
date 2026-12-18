@@ -47,6 +47,7 @@ export default async function ProfilePage() {
           initialBirthDate={typeof data?.birthDate === "string" ? data.birthDate : ""}
           initialUniversity={typeof data?.university === "string" ? data.university : ""}
           initialFavoriteSpecialty={isFavoriteSpecialtyId(data?.favoriteSpecialty) ? data.favoriteSpecialty : null}
+          initialInstagram={typeof data?.instagram === "string" ? data.instagram : ""}
         />
       </main>
     </div>

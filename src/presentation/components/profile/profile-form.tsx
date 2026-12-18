@@ -20,6 +20,7 @@ type ProfileFormProps = {
   initialBirthDate: string;
   initialUniversity: string;
   initialFavoriteSpecialty: FavoriteSpecialtyId | null;
+  initialInstagram: string;
 };
 
 export function ProfileForm({
@@ -30,6 +31,7 @@ export function ProfileForm({
   initialBirthDate,
   initialUniversity,
   initialFavoriteSpecialty,
+  initialInstagram,
 }: ProfileFormProps) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState(initialDisplayName);
@@ -37,6 +39,7 @@ export function ProfileForm({
   const [birthDate, setBirthDate] = useState(initialBirthDate);
   const [university, setUniversity] = useState(initialUniversity);
   const [favoriteSpecialty, setFavoriteSpecialty] = useState<FavoriteSpecialtyId | null>(initialFavoriteSpecialty);
+  const [instagram, setInstagram] = useState(initialInstagram);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +62,7 @@ export function ProfileForm({
           birthDate: birthDate || null,
           university: university.trim() || null,
           favoriteSpecialty,
+          instagram: instagram.trim() || null,
         }),
       });
       const result = await response.json().catch(() => null) as { error?: string } | null;
@@ -99,6 +103,11 @@ export function ProfileForm({
               autoComplete="name"
               className="h-12 w-full rounded-2xl border-2 border-border bg-background px-4 font-bold outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-sm font-extrabold">Instagram <span className="font-normal text-muted-foreground">(opcional)</span></span>
+            <input value={instagram} onChange={(event) => setInstagram(event.target.value)} maxLength={31} autoComplete="url" placeholder="@seuusuario" className="h-12 w-full rounded-2xl border-2 border-border bg-background px-4 font-bold outline-none transition placeholder:font-medium focus:border-primary focus:ring-4 focus:ring-primary/10" />
+            <span className="mt-2 block text-xs font-bold text-muted-foreground">Seu perfil será exibido no ranking quando informado.</span>
           </label>
           <label className="block">
             <span className="mb-2 block text-sm font-extrabold">E-mail</span>

@@ -3,6 +3,7 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import { getFirebaseAdminFirestore } from "@/infrastructure/firebase/admin";
 import { getProfileAvatarSrc } from "@/shared/constants/profile";
+import { normalizeInstagramHandle } from "@/shared/constants/instagram";
 
 function numberValue(value: unknown, fallback = 0) {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -27,6 +28,7 @@ export async function getLeaderboard(currentUid: string, limit = 50) {
         casesPlayed: numberValue(stats.casesPlayed),
         averageAccuracy: numberValue(stats.averageAccuracy),
         university: typeof data.university === "string" && data.university.trim() ? data.university.trim() : null,
+        instagram: normalizeInstagramHandle(data.instagram),
         updatedAt: FieldValue.serverTimestamp(),
       });
     }
@@ -41,9 +43,9 @@ export async function getLeaderboard(currentUid: string, limit = 50) {
   const userSnapshots = snapshot.docs.length
     ? await firestore.getAll(...snapshot.docs.map((document) => firestore.collection("users").doc(document.id)))
     : [];
-  const universities = new Map(userSnapshots.map((document) => {
+  const publicDetails = new Map(userSnapshots.map((document) => {
     const university = document.data()?.university;
-    return [document.id, typeof university === "string" && university.trim() ? university.trim() : null];
+    return [document.id, { university: typeof university === "string" && university.trim() ? university.trim() : null, instagram: normalizeInstagramHandle(document.data()?.instagram) }];
   }));
 
   const players = snapshot.docs.map((document, index) => {
@@ -57,7 +59,8 @@ export async function getLeaderboard(currentUid: string, limit = 50) {
       level: numberValue(data.level, 1),
       university: typeof data.university === "string" && data.university.trim()
         ? data.university.trim()
-        : universities.get(document.id) ?? null,
+        : publicDetails.get(document.id)?.university ?? null,
+      instagram: normalizeInstagramHandle(data.instagram) ?? publicDetails.get(document.id)?.instagram ?? null,
       streak: numberValue(data.streak),
       casesPlayed: numberValue(data.casesPlayed),
       averageAccuracy: numberValue(data.averageAccuracy),

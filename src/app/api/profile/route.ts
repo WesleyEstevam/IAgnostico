@@ -5,6 +5,7 @@ import { getFirebaseAdminAuth, getFirebaseAdminFirestore } from "@/infrastructur
 import { getCurrentFirebaseUser } from "@/infrastructure/firebase/session";
 import { FAVORITE_SPECIALTY_IDS, getProfileAvatarSrc, PROFILE_AVATAR_IDS } from "@/shared/constants/profile";
 import { isAllowedRequestOrigin } from "@/shared/security/request-origin";
+import { normalizeInstagramHandle } from "@/shared/constants/instagram";
 
 const birthDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(`${value}T12:00:00Z`);
@@ -17,6 +18,7 @@ const profileSchema = z.object({
   birthDate: birthDateSchema.nullable(),
   university: z.string().trim().max(120).nullable(),
   favoriteSpecialty: z.enum(FAVORITE_SPECIALTY_IDS).nullable(),
+  instagram: z.string().trim().max(31).nullable(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -31,6 +33,8 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const profile = profileSchema.parse(await request.json());
+    const instagram = profile.instagram ? normalizeInstagramHandle(profile.instagram) : null;
+    if (profile.instagram && !instagram) return NextResponse.json({ error: "Informe apenas o usuário do Instagram, com letras, números, ponto ou sublinhado." }, { status: 400 });
     const firestore = getFirebaseAdminFirestore();
     const userRef = firestore.collection("users").doc(user.uid);
     const playerProfileRef = firestore.collection("playerProfiles").doc(user.uid);
@@ -51,12 +55,14 @@ export async function PATCH(request: NextRequest) {
       birthDate: profile.birthDate,
       university: profile.university || null,
       favoriteSpecialty: profile.favoriteSpecialty,
+      instagram,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     batch.set(playerProfileRef, {
       displayName: profile.displayName,
       photoURL,
       university: profile.university || null,
+      instagram,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     await batch.commit();

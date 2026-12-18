@@ -15,10 +15,12 @@ import { buildUserSearchKeywords, normalizeUserSearch } from "@/core/admin/admin
 import { getApplicationSettings } from "@/core/admin/application-settings-service";
 import { getPlanShiftLimits } from "@/core/admin/plan-admin-service";
 import { createWelcomeNotification } from "@/core/notifications/notification-service";
+import { normalizeInstagramHandle } from "@/shared/constants/instagram";
 
 const sessionSchema = z.object({
   idToken: z.string().min(1),
   university: z.string().trim().max(120, "O nome da universidade deve ter até 120 caracteres.").optional(),
+  instagram: z.string().trim().max(31, "O usuário do Instagram deve ter até 30 caracteres.").optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -27,7 +29,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { idToken, university } = sessionSchema.parse(await request.json());
+    const { idToken, university, instagram: rawInstagram } = sessionSchema.parse(await request.json());
+    const instagram = rawInstagram ? normalizeInstagramHandle(rawInstagram) : null;
+    if (rawInstagram && !instagram) return NextResponse.json({ error: "Informe apenas o usuário do Instagram, com letras, números, ponto ou sublinhado." }, { status: 400 });
     const adminAuth = getFirebaseAdminAuth();
     const decodedToken = await adminAuth.verifyIdToken(idToken);
     const nowInSeconds = Math.floor(Date.now() / 1000);
@@ -89,6 +93,7 @@ export async function POST(request: NextRequest) {
         transaction.create(userRef, {
           ...identity,
           university: university || null,
+          instagram,
           plan: "free",
           shifts: {
             current: planLimits.free,
@@ -111,6 +116,7 @@ export async function POST(request: NextRequest) {
         university: typeof storedProfile?.university === "string" && storedProfile.university.trim()
           ? storedProfile.university.trim()
           : university || null,
+        instagram,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
