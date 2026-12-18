@@ -26,6 +26,7 @@ export async function getLeaderboard(currentUid: string, limit = 50) {
         streak: numberValue(stats.streak),
         casesPlayed: numberValue(stats.casesPlayed),
         averageAccuracy: numberValue(stats.averageAccuracy),
+        university: typeof data.university === "string" && data.university.trim() ? data.university.trim() : null,
         updatedAt: FieldValue.serverTimestamp(),
       });
     }
@@ -37,6 +38,14 @@ export async function getLeaderboard(currentUid: string, limit = 50) {
     .limit(limit)
     .get();
 
+  const userSnapshots = snapshot.docs.length
+    ? await firestore.getAll(...snapshot.docs.map((document) => firestore.collection("users").doc(document.id)))
+    : [];
+  const universities = new Map(userSnapshots.map((document) => {
+    const university = document.data()?.university;
+    return [document.id, typeof university === "string" && university.trim() ? university.trim() : null];
+  }));
+
   const players = snapshot.docs.map((document, index) => {
     const data = document.data();
     return {
@@ -46,6 +55,9 @@ export async function getLeaderboard(currentUid: string, limit = 50) {
       photoURL: typeof data.photoURL === "string" ? data.photoURL : null,
       xp: numberValue(data.xp),
       level: numberValue(data.level, 1),
+      university: typeof data.university === "string" && data.university.trim()
+        ? data.university.trim()
+        : universities.get(document.id) ?? null,
       streak: numberValue(data.streak),
       casesPlayed: numberValue(data.casesPlayed),
       averageAccuracy: numberValue(data.averageAccuracy),

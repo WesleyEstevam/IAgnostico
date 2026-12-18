@@ -56,6 +56,7 @@ export async function PATCH(request: NextRequest) {
     batch.set(playerProfileRef, {
       displayName: profile.displayName,
       photoURL,
+      university: profile.university || null,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     await batch.commit();

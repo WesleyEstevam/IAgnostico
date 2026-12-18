@@ -35,7 +35,7 @@ export default async function RankingPage() {
         <div className="mt-2 flex items-center gap-3">
           <strong className="text-3xl">#{currentPlayer.position}</strong>
           <Avatar name={currentPlayer.displayName} photoURL={currentPlayer.photoURL} />
-          <div className="min-w-0 flex-1"><p className="truncate font-extrabold">{currentPlayer.displayName}</p><p className="text-xs font-bold text-muted-foreground">Nível {currentPlayer.level} · 🔥 {currentPlayer.streak}</p></div>
+          <div className="min-w-0 flex-1"><p className="truncate font-extrabold">{currentPlayer.displayName}</p><p className="truncate text-xs font-bold text-muted-foreground">{currentPlayer.university ?? "Universidade não informada"} · 🔥 {currentPlayer.streak}</p></div>
           <strong className="text-xp-foreground">★ {number.format(currentPlayer.xp)} XP</strong>
         </div>
       </section>}
@@ -47,7 +47,7 @@ export default async function RankingPage() {
             <Avatar name={player.displayName} photoURL={player.photoURL} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-extrabold">{player.displayName}{player.isCurrentPlayer ? " (você)" : ""}</p>
-              <p className="text-xs font-bold text-muted-foreground">Nível {player.level} · {player.casesPlayed} casos · {player.averageAccuracy}% de acerto</p>
+              <p className="truncate text-xs font-bold text-muted-foreground">{player.university ?? "Universidade não informada"} · {player.casesPlayed} casos · {player.averageAccuracy}% de acerto</p>
             </div>
             <strong className="whitespace-nowrap text-sm text-xp-foreground">★ {number.format(player.xp)}</strong>
           </div>)}

@@ -108,6 +108,9 @@ export async function POST(request: NextRequest) {
         streak: typeof stats.streak === "number" ? stats.streak : 0,
         casesPlayed: typeof stats.casesPlayed === "number" ? stats.casesPlayed : 0,
         averageAccuracy: typeof stats.averageAccuracy === "number" ? stats.averageAccuracy : 0,
+        university: typeof storedProfile?.university === "string" && storedProfile.university.trim()
+          ? storedProfile.university.trim()
+          : university || null,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
