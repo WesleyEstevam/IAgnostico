@@ -65,7 +65,7 @@ export default async function RankingPage() {
       </header>
 
       {players.length > 0 && <section aria-label="Pódio dos melhores jogadores" className="card-pop overflow-visible bg-[radial-gradient(circle_at_top,_rgb(255_255_255),_var(--color-accent))] px-2 pb-8 pt-9 sm:px-5 sm:pb-10 sm:pt-12">
-        <div className="mb-11 text-center sm:mb-14"><p className="text-xs font-black uppercase tracking-[0.22em] text-primary">Os melhores da liga</p><h2 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Pódio Top 3</h2></div>
+        <div className="mb-11 text-center sm:mb-14"><p className="text-xs font-black uppercase tracking-[0.22em] text-primary">Os melhores da temporada</p><h2 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Pódio Top 3</h2></div>
         <div className="grid grid-cols-3 items-end gap-1 sm:gap-4">
           {podiumSlots.map((player, index) => {
             const position = ([2, 1, 3] as const)[index];

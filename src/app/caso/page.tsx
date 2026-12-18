@@ -365,7 +365,7 @@ export default function CasePage() {
                 href="/dashboard"
                 className="btn-pop mt-6 bg-primary text-primary-foreground shadow-[var(--shadow-pop)]"
               >
-                Voltar ao dashboard
+                Voltar ao painel
               </Link>
             )}
           </div>
